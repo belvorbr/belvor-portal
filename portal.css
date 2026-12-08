@@ -21,6 +21,7 @@ a { color: var(--destaque); }
 
 .cartao { background: var(--painel); border: 1px solid var(--linha); border-radius: 14px; padding: 22px; }
 .estreito { max-width: 420px; margin: 48px auto; }
+.capa { display: block; width: calc(100% + 44px); margin: -22px -22px 20px; aspect-ratio: 16 / 9; object-fit: cover; object-position: 50% 45%; border-radius: 14px 14px 0 0; }
 form label, label { display: block; font-size: 13px; color: var(--mudo); margin: 0 0 12px; }
 input, select, textarea { display: block; width: 100%; margin-top: 5px; padding: 10px 12px; font: inherit; color: var(--fg); background: #0f0f0f; border: 1px solid #333; border-radius: 9px; }
 input:focus, select:focus, textarea:focus { outline: 2px solid #6b6357; outline-offset: 1px; }
