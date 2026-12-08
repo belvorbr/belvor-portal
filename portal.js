@@ -53,11 +53,11 @@
     total: ['Total do pedido', 'Subtotal = caixas master × 48 unidades × preço por unidade da faixa. No Pix antecipado sai 3% de desconto sobre a mercadoria. Frete não incluído: veja a nota de frete abaixo do total.'],
     master: ['Caixa master', 'A Bëlvor vende para lojas só em caixa master: 4 displays de 12 unidades (48 unidades). Pedido mínimo: 1 caixa. Escolha quantas caixas quer e depois monte os sabores.'],
     montar: ['Montar as caixas', 'Distribua os displays entre os sabores até completar 4 por caixa master. Os sabores não se misturam dentro do mesmo display. No primeiro pedido cada caixa vai com 1 display de cada sabor.'],
-    plano: ['Forma de pagamento', 'Pix antecipado: 3% de desconto; o pedido segue quando o Pix cai. Cartão de crédito: em 1x ou 2x, pela página segura de pagamento. Boleto: a partir do 2º pedido; o número de boletos depende do valor (até R$ 1.000: 1 boleto em 7 dias; até R$ 3.000: 3 boletos, 7/14/21 dias; até R$ 6.000: 4; até R$ 9.000: 5; acima: 6, sempre de 7 em 7 dias). Com boleto vencido em aberto, o boleto fica bloqueado até a quitação.'],
+    plano: ['Forma de pagamento', 'Pix antecipado: 3% de desconto; o pedido segue quando o Pix cai. Cartão de crédito: em 1x ou 2x, pela página segura de pagamento. Boleto: a partir de 1 caixa master, inclusive no 1º pedido; o número de boletos depende do valor (até R$ 1.000: 1 boleto em 7 dias; até R$ 3.000: 3 boletos, 7/14/21 dias; até R$ 6.000: 4; até R$ 9.000: 5; acima: 6, sempre de 7 em 7 dias). Com boleto vencido em aberto, o boleto fica bloqueado até a quitação.'],
     frete: ['Frete', 'Frete pago pela Bëlvor (CIF) a partir de 2 caixas master para SP e PR e de 4 caixas para os demais estados e DF. Abaixo disso o frete é por conta da loja (FOB): a Bëlvor informa o valor ou a loja indica a transportadora.'],
     portal: ['Pedidos feitos no portal', 'Cada pedido que você fechou aqui, com a forma de pagamento, a situação e o número do pedido no nosso sistema quando ele já foi registrado.'],
     bling: ['Todos os pedidos e notas fiscais', 'Todos os pedidos de venda da sua loja no sistema da Bëlvor (Bling), inclusive os feitos fora do portal, com a nota fiscal quando já emitida. Atualiza 3 vezes por dia.'],
-    condicao_admin: ['Condição de compra hoje', '1º pedido: ainda não tem pedido de venda (fora bonificações) nem pedido pago no portal, então só Pix ou cartão. Vencido: boleto em aberto com vencimento passado no contas a receber do Bling (sincronizado 3 vezes por dia); boleto bloqueado até quitar. Boleto ok: pode pagar em boleto, com o número de parcelas pelo valor do pedido.'],
+    condicao_admin: ['Condição de compra hoje', '1º pedido: ainda não tem pedido de venda (fora bonificações) nem pedido pago no portal, então a caixa vai mista (1 display de cada sabor); o pagamento é livre. Vencido: boleto em aberto com vencimento passado no contas a receber do Bling (sincronizado 3 vezes por dia); boleto bloqueado até quitar. Boleto ok: pode pagar em boleto, com o número de parcelas pelo valor do pedido.'],
     admin_pedidos: ['Pedidos do portal', 'Últimos 100 pedidos fechados no portal. "Reconsultar" busca de novo a cobrança na Vindi; "Mandar pro Bling" tenta criar o pedido de venda quando ficou na fila ou deu erro; "Cancelar" cancela a(s) fatura(s) na Vindi (se ainda não pagas) e o pedido de venda no Bling.'],
     clientes_pdv: ['Lojas que já compram', 'Clientes com pedido de venda no setor PDV, com a mesma regra da base B2B do painel: sem pedidos cancelados, reenvios e bonificações. Receita = soma do total desses pedidos. Clique em "Liberar" para preencher o cadastro de acesso.'],
     situacao_portal: ['Situação', 'Aguardando pagamento: cobrança gerada, ainda não paga. Pago: pagamento confirmado, entrando no Bling. Registrado: pedido de venda criado (no boleto, isso acontece antes do pagamento). Recusado: o cartão não passou. Erro: algo falhou; a Bëlvor vê e resolve.'],
@@ -255,11 +255,11 @@
       parc.append(b);
     });
     box.append(opcao('cartao', 'Cartão de crédito', 'Em até 2x, na página segura de pagamento.', null, true, parc));
-    // Boleto: 2º pedido em diante, sem vencidos; nº de boletos pelo valor do pedido
+    // Boleto: desde 1 caixa master (inclusive 1º pedido), sem vencidos; nº de boletos pelo valor do pedido
     const n = parcelasBoleto(c.cheio);
     const dias = Array.from({ length: n }, (_, k) => 7 * (k + 1)).join(' / ');
     const ok = !!cond.boleto_ok;
-    const det = ok ? `${n === 1 ? '1 boleto' : `${n} boletos de ${brl(c.cheio / n)}`}, vencendo em ${dias} dias. O pedido segue na hora.` : (cond.boleto_motivo || 'Boleto disponível a partir do 2º pedido.');
+    const det = ok ? `${n === 1 ? '1 boleto' : `${n} boletos de ${brl(c.cheio / n)}`}, vencendo em ${dias} dias. O pedido segue na hora.` : (cond.boleto_motivo || 'Boleto indisponível no momento.');
     if (!ok && pagamento === 'boleto') pagamento = 'pix';
     box.append(opcao('boleto', `Boleto${ok ? ` · ${n}x` : ''}`, det, ok ? brl(c.cheio) : null, ok));
   }
@@ -349,7 +349,7 @@
     if (r.erro && !r.pedido) { msg('#pedido-msg', r.erro, 'erro'); desenharCarrinho(); return; }
     msg('#pedido-msg', '');
     qtd = {}; caixas = 1; $('#master-n').value = 1; $('#obs').value = '';
-    // depois do 1º pedido as regras mudam (reposição livre, boleto se liberado)
+    // depois do 1º pedido a montagem das caixas fica livre
     const e = await api('eu'); if (!e.error) { eu = e.data; cond = (eu.pdv && eu.pdv.condicoes) || {}; $('#primeiro-aviso').hidden = !primeiro(); $('#sugestao').hidden = primeiro(); }
     carregarCatalogo();
     mostrarResultado(r.pedido, r.erro);
@@ -510,8 +510,8 @@
 
   function condicaoTxt(c) {
     if (!c) return st('—');
-    if (c.primeiro_pedido) return st('1º pedido: Pix ou cartão', 'alerta');
     if (c.vencidos_qtd > 0) return st(`Vencido: ${c.vencidos_qtd} · ${brl(c.vencidos_valor)}`, 'ruim');
+    if (c.primeiro_pedido) return st('Boleto ok · 1º pedido (caixa mista)', 'ok');
     return st('Boleto ok', 'ok');
   }
 
