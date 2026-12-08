@@ -302,8 +302,13 @@
     // Boleto: desde 1 caixa master (inclusive 1º pedido), sem vencidos; nº de boletos pelo valor do pedido
     const n = parcelasBoleto(c.cheio);
     const dias = Array.from({ length: n }, (_, k) => 7 * (k + 1)).join(' / ');
-    const ok = !!cond.boleto_ok;
-    const det = ok ? `${n === 1 ? '1 boleto' : `${n} boletos de ${brl(c.cheio / n)}`}, vencendo em ${dias} dias. O pedido segue na hora.` : (cond.boleto_motivo || 'Boleto indisponível no momento.');
+    // admin sem loja escolhida: mostra as condições do boleto; a trava (boleto vencido) vale quando escolher a loja
+    const semLoja = !podeComprar();
+    const ok = semLoja || !!cond.boleto_ok;
+    const det = ok
+      ? `${n === 1 ? '1 boleto' : `${n} boletos de ${brl(c.cheio / n)}`}, vencendo em ${dias} dias. O pedido segue na hora.` +
+        (semLoja ? ' Fica bloqueado só se a loja escolhida tiver boleto vencido.' : '')
+      : (cond.boleto_motivo || 'Boleto indisponível no momento.');
     if (!ok && pagamento === 'boleto') pagamento = 'pix';
     box.append(opcao('boleto', `Boleto${ok ? ` · ${n}x` : ''}`, det, ok ? brl(c.cheio) : null, ok));
   }
