@@ -167,7 +167,8 @@ export async function aplicarFatura(sb: SupabaseClient, pedido: any, bill: any) 
   if (r.vencimento) upd.vencimento = String(r.vencimento).slice(0, 10);
   const boleto = !!PRAZO_BOLETO[pedido.plano];
   if (pago && !pedido.pago_em) upd.pago_em = new Date().toISOString();
-  if (pago || boleto) upd.pronto_bling = true;
+  if ((pago || boleto) && !cancelado && pedido.status !== "cancelado") upd.pronto_bling = true;
+  if (cancelado && !pago) upd.pronto_bling = false;
   if (!pedido.bling_pedido_id) {
     if (cancelado) upd.status = "cancelado";
     else if (recusado && pedido.plano === "cartao") upd.status = "recusado";
@@ -216,12 +217,25 @@ const NOME_PLANO: Record<string, string> = {
   pix: "Pix", cartao: "Cartão de crédito", boleto_7: "Boleto 7 dias", boleto_14: "Boleto 14 dias", boleto_30: "Boleto 30 dias",
 };
 
+// Cancela a fatura na Vindi (só se não estiver paga)
+export async function cancelarFatura(id: number) {
+  await vindi("DELETE", `/bills/${id}`);
+}
+
+// Muda o pedido de venda do Bling para "Cancelado" (situação 12 = valor 2 nesta conta)
+const BLING_SITUACAO_CANCELADO = 12;
+export async function cancelarPedidoBling(sb: SupabaseClient, blingId: number) {
+  const token = await blingToken(sb);
+  if (!token) throw new Error("Token do Bling vencido agora; tente de novo depois da próxima renovação.");
+  await bling(token, "PATCH", `/pedidos/vendas/${blingId}/situacoes/${BLING_SITUACAO_CANCELADO}`);
+}
+
 // Cria o pedido de venda no Bling (loja PDV). Seguro contra envio duplo.
 export async function enviarBling(sb: SupabaseClient, pedidoId: number) {
   const corte = new Date(Date.now() - 5 * 60 * 1000).toISOString();
   const { data: travado } = await sb.from("portal_pedidos")
     .update({ bling_enviando_em: new Date().toISOString() })
-    .eq("id", pedidoId).eq("pronto_bling", true).is("bling_pedido_id", null)
+    .eq("id", pedidoId).eq("pronto_bling", true).is("bling_pedido_id", null).neq("status", "cancelado")
     .or(`bling_enviando_em.is.null,bling_enviando_em.lt.${corte}`)
     .select().maybeSingle();
   if (!travado) return { enviado: false, motivo: "não está pronto, já foi ou está sendo enviado" };

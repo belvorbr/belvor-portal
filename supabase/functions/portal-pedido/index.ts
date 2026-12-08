@@ -3,9 +3,11 @@
 //   { acao: "criar", itens: [{produto_id, quantidade}], observacao? }   → PDV logado
 //   { acao: "atualizar", pedido_id }                                     → dono do pedido ou admin: reconsulta a Vindi
 //   { acao: "reenviar", pedido_id }                                      → admin: tenta mandar pro Bling de novo
+//   { acao: "cancelar", pedido_id, motivo? }                             → admin: cancela fatura Vindi e pedido no Bling
 //   { acao: "fila" }                                                     → serviço (belvor-sync) ou admin
 import {
-  admin, aplicarFatura, CORS, criarFatura, enviarBling, json, PRAZO_BOLETO, vindiConfigurada, vindiFatura,
+  admin, aplicarFatura, cancelarFatura, cancelarPedidoBling, CORS, criarFatura, enviarBling, json, PRAZO_BOLETO,
+  vindiConfigurada, vindiFatura,
 } from "../_shared/core.ts";
 
 const sb = admin();
@@ -124,6 +126,30 @@ Deno.serve(async (req) => {
     if (!ped) return json({ erro: "pedido não encontrado" }, 404);
     if (!quem.admin && ped.email !== quem.email) return json({ erro: "sem permissão" }, 403);
     if (acao === "atualizar") return json({ pedido: await atualizar(ped) });
+    if (acao === "cancelar") {
+      if (!quem.admin) return json({ erro: "sem permissão" }, 403);
+      const feito: string[] = [];
+      try {
+        if (ped.vindi_bill_id && vindiConfigurada()) {
+          const bill = await vindiFatura(ped.vindi_bill_id);
+          if (bill.status === "paid") return json({ erro: "A fatura já foi paga: estorne na Vindi antes de cancelar." }, 409);
+          if (bill.status !== "canceled") { await cancelarFatura(ped.vindi_bill_id); feito.push("fatura Vindi cancelada"); }
+        }
+        // impede que a fila mande pro Bling depois
+        await sb.from("portal_pedidos").update({ pronto_bling: false }).eq("id", id);
+        if (ped.bling_pedido_id) { await cancelarPedidoBling(sb, ped.bling_pedido_id); feito.push("pedido do Bling cancelado"); }
+      } catch (e) {
+        const { data } = await sb.from("portal_pedidos").update({ erro: "Cancelamento incompleto: " + String((e as Error).message).slice(0, 400) })
+          .eq("id", id).select().single();
+        return json({ pedido: data, erro: String((e as Error).message) }, 502);
+      }
+      const motivo = String(corpo?.motivo ?? "").slice(0, 200);
+      const { data } = await sb.from("portal_pedidos").update({
+        status: "cancelado", vindi_status: ped.vindi_bill_id ? "canceled" : ped.vindi_status,
+        erro: `Cancelado por ${quem.email ?? "serviço"}${motivo ? ": " + motivo : ""}`, atualizado_em: new Date().toISOString(),
+      }).eq("id", id).select().single();
+      return json({ pedido: data, feito });
+    }
     if (acao === "reenviar") {
       if (!quem.admin) return json({ erro: "sem permissão" }, 403);
       // boleto sempre pode ir; pix/cartão só se pago

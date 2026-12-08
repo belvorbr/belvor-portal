@@ -20,7 +20,7 @@
     portal: ['Pedidos feitos no portal', 'Cada pedido que você fechou aqui, com a situação do pagamento e o número do pedido no nosso sistema quando ele já foi registrado.'],
     bling: ['Todos os pedidos e notas fiscais', 'Todos os pedidos de venda da sua loja no sistema da Bëlvor (Bling), inclusive os feitos fora do portal, com a nota fiscal quando já emitida. Atualiza 3 vezes por dia.'],
     plano_admin: ['Plano de pagamento', 'Pix: QR na hora, pedido vai pro Bling quando pago. Boleto N dias: boleto Vindi com vencimento hoje + N, pedido vai pro Bling na hora. Cartão: cobra o cartão salvo na Vindi à vista; no 1º pedido a loja cadastra o cartão pela página de pagamento da Vindi.'],
-    admin_pedidos: ['Pedidos do portal', 'Últimos 100 pedidos fechados no portal. "Reconsultar" busca de novo a cobrança na Vindi; "Mandar pro Bling" tenta criar o pedido de venda quando ficou na fila ou deu erro.'],
+    admin_pedidos: ['Pedidos do portal', 'Últimos 100 pedidos fechados no portal. "Reconsultar" busca de novo a cobrança na Vindi; "Mandar pro Bling" tenta criar o pedido de venda quando ficou na fila ou deu erro; "Cancelar" cancela a fatura na Vindi (se ainda não paga) e o pedido de venda no Bling.'],
     clientes_pdv: ['Lojas que já compram', 'Clientes com pedido de venda no setor PDV, com a mesma regra da base B2B do painel: sem pedidos cancelados, reenvios e bonificações. Receita = soma do total desses pedidos. Clique em "Liberar" para preencher o cadastro de acesso.'],
     situacao_portal: ['Situação', 'Aguardando pagamento: cobrança gerada, ainda não paga. Pago: pagamento confirmado, entrando no Bling. No Bling: pedido de venda criado (para boleto, isso acontece antes do pagamento). Recusado: o cartão não passou. Erro: algo falhou; a Bëlvor vê e resolve.'],
   };
@@ -357,6 +357,14 @@
       const rec = el('button', 'botao sec', 'Reconsultar'); rec.type = 'button';
       rec.onclick = async () => { rec.disabled = true; const x = await chamar({ acao: 'atualizar', pedido_id: p.id }); if (x.erro) alert(x.erro); carregarAdmin(); };
       acoes.append(rec);
+      if (p.status !== 'cancelado') {
+        const can = el('button', 'botao sec', 'Cancelar'); can.type = 'button';
+        can.onclick = async () => {
+          if (!confirm(`Cancelar o pedido #${p.id}? Cancela a fatura na Vindi (se não paga) e o pedido no Bling.`)) return;
+          can.disabled = true; const x = await chamar({ acao: 'cancelar', pedido_id: p.id }); if (x.erro) alert(x.erro); carregarAdmin();
+        };
+        acoes.append(' ', can);
+      }
       if (!p.bling_numero && ['pago', 'erro', 'novo', 'aguardando_pagamento'].includes(p.status) && (p.status === 'pago' || p.plano.startsWith('boleto'))) {
         const env = el('button', 'botao sec', 'Mandar pro Bling'); env.type = 'button';
         env.onclick = async () => { env.disabled = true; const x = await chamar({ acao: 'reenviar', pedido_id: p.id }); if (x.erro) alert(x.erro); else if (x.bling && !x.bling.enviado) alert(x.bling.motivo); carregarAdmin(); };
