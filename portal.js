@@ -15,7 +15,9 @@
   const INFO = {
     preco_display: ['Preço do display', 'Preço de revenda B2B por display fechado, igual para todas as lojas parceiras. É o valor que entra no pedido de venda do Bling.'],
     preco_unidade: ['Preço por unidade', 'Preço do display ÷ unidades do display. Ajuda a calcular sua margem na revenda.'],
-    total: ['Total do pedido', 'Soma de quantidade × preço do display de cada sabor. Sem frete à parte: o valor é o que será cobrado.'],
+    total: ['Total do pedido', 'Caixas master × 4 displays × preço do display (= soma dos displays escolhidos). Sem frete à parte: o valor é o que será cobrado.'],
+    master: ['Caixa master', 'A Bëlvor vende para lojas só em caixa master: cada uma leva 4 displays de 12 unidades (48 unidades). Escolha quantas caixas quer e depois monte os sabores. Preço da caixa = 4 × preço do display.'],
+    montar: ['Montar as caixas', 'Distribua os displays entre os sabores como quiser, até completar 4 por caixa master. O pedido só pode ser finalizado quando o total de displays bater com as caixas escolhidas.'],
     plano: ['Forma de pagamento', 'Definida pela Bëlvor no cadastro da sua loja. Pix: QR code na hora; o pedido segue para separação quando o Pix cai. Boleto: o boleto sai na hora, com vencimento no prazo combinado, e o pedido já segue. Cartão: cobrado à vista no cartão salvo; aprovado, o pedido segue.'],
     portal: ['Pedidos feitos no portal', 'Cada pedido que você fechou aqui, com a situação do pagamento e o número do pedido no nosso sistema quando ele já foi registrado.'],
     bling: ['Todos os pedidos e notas fiscais', 'Todos os pedidos de venda da sua loja no sistema da Bëlvor (Bling), inclusive os feitos fora do portal, com a nota fiscal quando já emitida. Atualiza 3 vezes por dia.'],
@@ -91,7 +93,11 @@
     boleto_30: 'Ao finalizar, o boleto sai na hora com vencimento em 30 dias, e o pedido já entra para separação.',
     cartao: 'Cobrado à vista no seu cartão salvo. No primeiro pedido, você cadastra o cartão na página segura de pagamento.',
   };
-  let eu = null, catalogo = [], qtd = {};
+  // A Bëlvor vende para lojas só em caixa master: 4 displays por caixa, sabores à escolha
+  const DISPLAYS_POR_MASTER = 4;
+  let eu = null, catalogo = [], qtd = {}, caixas = 1;
+  const escolhidos = () => Object.values(qtd).reduce((s, q) => s + (q || 0), 0);
+  const alvo = () => caixas * DISPLAYS_POR_MASTER;
 
   async function iniciar() {
     if (recuperando) return;
@@ -143,7 +149,17 @@
       const menos = el('button', null, '−'); menos.type = 'button'; menos.setAttribute('aria-label', 'Menos ' + p.nome);
       const mais = el('button', null, '+'); mais.type = 'button'; mais.setAttribute('aria-label', 'Mais ' + p.nome);
       const inp = el('input'); inp.type = 'number'; inp.min = 0; inp.max = 100; inp.value = qtd[p.produto_id] || 0; inp.setAttribute('aria-label', 'Displays de ' + p.nome);
-      const muda = (v) => { v = Math.max(0, Math.min(100, Math.floor(Number(v) || 0))); qtd[p.produto_id] = v; inp.value = v; desenharCarrinho(); };
+      inp.dataset.produto = p.produto_id;
+      const muda = (v) => {
+        v = Math.max(0, Math.floor(Number(v) || 0));
+        // não deixa passar do total das caixas master escolhidas
+        const outros = escolhidos() - (qtd[p.produto_id] || 0);
+        if (outros + v > alvo()) {
+          v = Math.max(0, alvo() - outros);
+          msg('#pedido-msg', `As ${caixas} caixa(s) master já estão completas. Aumente as caixas master para escolher mais displays.`, 'erro');
+        } else msg('#pedido-msg', '');
+        qtd[p.produto_id] = v; inp.value = v; desenharCarrinho();
+      };
       menos.onclick = () => muda((qtd[p.produto_id] || 0) - 1);
       mais.onclick = () => muda((qtd[p.produto_id] || 0) + 1);
       inp.onchange = () => muda(inp.value);
@@ -158,6 +174,9 @@
   function desenharCarrinho() {
     const box = $('#carrinho-linhas'); box.innerHTML = '';
     let total = 0, n = 0;
+    const cab = el('div', 'cl');
+    cab.append(el('strong', null, `${caixas} caixa${caixas > 1 ? 's' : ''} master`), el('span', null, `${alvo()} displays`));
+    box.append(cab);
     for (const p of catalogo) {
       const q = qtd[p.produto_id] || 0;
       if (!q) continue;
@@ -166,10 +185,43 @@
       l.append(el('span', null, `${q}× ${p.nome}`), el('span', null, brl(q * p.preco)));
       box.append(l);
     }
-    if (!n) box.append(el('p', 'nota', 'Escolha as quantidades ao lado.'));
+    const falta = alvo() - n;
+    if (falta > 0) box.append(el('p', 'nota', `Faltam ${falta} display${falta > 1 ? 's' : ''} para completar a${caixas > 1 ? 's' : ''} caixa${caixas > 1 ? 's' : ''}.`));
+    const ct = $('#contador');
+    ct.textContent = `${n} de ${alvo()} displays escolhidos`;
+    ct.classList.toggle('ok', n === alvo());
     $('#carrinho-total').textContent = brl(total);
-    $('#finalizar').disabled = !n || !eu || !eu.pdv;
+    $('#finalizar').disabled = n !== alvo() || !eu || !eu.pdv;
+    // preço de uma caixa master (4 × preço do display, quando todos custam igual)
+    const precos = [...new Set(catalogo.map((p) => Number(p.preco)))];
+    $('#master-preco').textContent = precos.length === 1 ? `${brl(precos[0] * DISPLAYS_POR_MASTER)} por caixa master` : '';
   }
+
+  function mudaCaixas(v) {
+    caixas = Math.max(1, Math.min(25, Math.floor(Number(v) || 1)));
+    $('#master-n').value = caixas;
+    // se diminuiu as caixas, tira displays do fim até caber
+    let excesso = escolhidos() - alvo();
+    for (const p of [...catalogo].reverse()) {
+      if (excesso <= 0) break;
+      const tira = Math.min(qtd[p.produto_id] || 0, excesso);
+      qtd[p.produto_id] = (qtd[p.produto_id] || 0) - tira; excesso -= tira;
+    }
+    document.querySelectorAll('#produtos input[data-produto]').forEach((i) => { i.value = qtd[i.dataset.produto] || 0; });
+    msg('#pedido-msg', '');
+    desenharCarrinho();
+  }
+  $('#master-menos').addEventListener('click', () => mudaCaixas(caixas - 1));
+  $('#master-mais').addEventListener('click', () => mudaCaixas(caixas + 1));
+  $('#master-n').addEventListener('change', () => mudaCaixas($('#master-n').value));
+  // sugestão: distribui os displays igualmente entre os sabores (1 de cada por caixa com 4 sabores)
+  $('#sugestao').addEventListener('click', () => {
+    qtd = {};
+    catalogo.forEach((p, i) => { qtd[p.produto_id] = Math.floor(alvo() / catalogo.length) + (i < alvo() % catalogo.length ? 1 : 0); });
+    document.querySelectorAll('#produtos input[data-produto]').forEach((i) => { i.value = qtd[i.dataset.produto] || 0; });
+    msg('#pedido-msg', '');
+    desenharCarrinho();
+  });
 
   async function chamar(corpo) {
     const { data, error } = await sb.functions.invoke('portal-pedido', { body: corpo });
@@ -184,12 +236,12 @@
   $('#finalizar').addEventListener('click', async () => {
     const itens = Object.entries(qtd).filter(([, q]) => q > 0).map(([produto_id, quantidade]) => ({ produto_id: Number(produto_id), quantidade }));
     const total = catalogo.reduce((s, p) => s + (qtd[p.produto_id] || 0) * p.preco, 0);
-    if (!confirm(`Confirmar pedido de ${brl(total)} (${PLANOS[eu.pdv.plano]})?`)) return;
+    if (!confirm(`Confirmar pedido de ${caixas} caixa(s) master — ${brl(total)} (${PLANOS[eu.pdv.plano]})?`)) return;
     $('#finalizar').disabled = true; msg('#pedido-msg', 'Enviando pedido…');
-    const r = await chamar({ acao: 'criar', itens, observacao: $('#obs').value });
+    const r = await chamar({ acao: 'criar', itens, caixas_master: caixas, observacao: $('#obs').value });
     if (r.erro && !r.pedido) { msg('#pedido-msg', r.erro, 'erro'); desenharCarrinho(); return; }
     msg('#pedido-msg', '');
-    qtd = {}; $('#obs').value = '';
+    qtd = {}; caixas = 1; $('#master-n').value = 1; $('#obs').value = '';
     carregarCatalogo();
     mostrarResultado(r.pedido, r.erro);
   });
@@ -197,7 +249,8 @@
   function mostrarResultado(p, erro) {
     const box = $('#resultado'); box.innerHTML = ''; box.hidden = false;
     const pg = p.pagamento || {};
-    box.append(el('h2', null, `Pedido #${p.id} recebido · ${brl(p.total)}`));
+    const nCx = (p.total && catalogo[0]) ? Math.round(Number(p.total) / (Number(catalogo[0].preco) * DISPLAYS_POR_MASTER)) : null;
+    box.append(el('h2', null, `Pedido #${p.id} recebido · ${nCx ? `${nCx} caixa${nCx > 1 ? 's' : ''} master · ` : ''}${brl(p.total)}`));
     if (erro || p.status === 'erro') {
       box.append(el('p', 'msg erro', erro || p.erro || 'Algo falhou ao gerar a cobrança.'), el('p', 'nota', 'Seu pedido ficou registrado e a Bëlvor já consegue ver. Vamos entrar em contato.'));
     } else if (p.status === 'novo') {
@@ -263,7 +316,10 @@
       let pagTxt = PLANOS[p.plano] || p.plano;
       if (p.plano.startsWith('boleto') && p.vencimento) pagTxt += ` · vence ${data(p.vencimento)}`;
       if (pg.fatura_status === 'paid') pagTxt += ' · pago';
-      tr.append(el('td', null, '#' + p.id), el('td', null, data(p.criado_em)), el('td', 'itens', resumoItens(p.itens)), el('td', 'num', brl(p.total)),
+      const nDisp = (p.itens || []).reduce((s, i) => s + Number(i.quantidade), 0);
+      const nCx = nDisp / DISPLAYS_POR_MASTER;
+      const txtItens = (Number.isInteger(nCx) && nCx > 0 ? `${nCx} caixa${nCx > 1 ? 's' : ''} master: ` : '') + resumoItens(p.itens);
+      tr.append(el('td', null, '#' + p.id), el('td', null, data(p.criado_em)), el('td', 'itens', txtItens), el('td', 'num', brl(p.total)),
         el('td', null, pagTxt), (() => { const td = el('td'); td.append(st(t, c)); return td; })(), el('td', null, p.bling_numero || '—'), acoes);
       body.append(tr);
     }

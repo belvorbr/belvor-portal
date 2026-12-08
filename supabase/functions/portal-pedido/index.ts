@@ -6,7 +6,8 @@
 //   { acao: "cancelar", pedido_id, motivo? }                             → admin: cancela fatura Vindi e pedido no Bling
 //   { acao: "fila" }                                                     → serviço (belvor-sync) ou admin
 import {
-  admin, aplicarFatura, cancelarFatura, cancelarPedidoBling, CORS, criarFatura, enviarBling, json, PRAZO_BOLETO,
+  admin, aplicarFatura, cancelarFatura, cancelarPedidoBling, CORS, criarFatura, DISPLAYS_POR_MASTER, enviarBling, json,
+  PRAZO_BOLETO,
   vindiConfigurada, vindiFatura,
 } from "../_shared/core.ts";
 
@@ -37,6 +38,14 @@ async function criar(email: string, corpo: any) {
     pedidos.set(id, (pedidos.get(id) ?? 0) + q);
   }
   if (!pedidos.size) return json({ erro: "Carrinho vazio." }, 400);
+  // só vendemos caixa master: o total de displays tem de fechar caixas de 4
+  const nDisplays = [...pedidos.values()].reduce((s, q) => s + q, 0);
+  if (nDisplays % DISPLAYS_POR_MASTER !== 0) {
+    return json({ erro: `Cada caixa master leva ${DISPLAYS_POR_MASTER} displays. Você escolheu ${nDisplays}: complete a caixa.` }, 400);
+  }
+  if (corpo?.caixas_master != null && Number(corpo.caixas_master) * DISPLAYS_POR_MASTER !== nDisplays) {
+    return json({ erro: "O número de caixas master não bate com os displays escolhidos. Atualize a página." }, 400);
+  }
 
   const { data: prods } = await sb.from("portal_produtos").select("*").in("produto_id", [...pedidos.keys()]).eq("ativo", true);
   if ((prods ?? []).length !== pedidos.size) return json({ erro: "Algum produto não está mais disponível. Atualize a página." }, 400);

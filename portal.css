@@ -54,6 +54,16 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #6b6357; outline-
 .qtd input { width: 64px; margin: 0; text-align: center; }
 .qtd span { color: var(--mudo); font-size: 12.5px; }
 
+.master { margin: 14px 0 22px; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.master h2, .passo2 h2 { margin: 0 0 4px; }
+.master-passo { display: flex; gap: 12px; align-items: flex-start; }
+.passo2 { margin-bottom: 14px; }
+.passo { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--destaque); color: #111; font-weight: 600; display: grid; place-items: center; font-size: 14px; margin-top: 2px; }
+.master-qtd { margin: 0; }
+.master-qtd input { width: 72px; font-size: 18px; }
+#master-preco { color: var(--fg); font-size: 14px; }
+.contador { font-weight: 600; color: var(--alerta); }
+.contador.ok { color: var(--ok); }
 .carrinho { position: sticky; top: 14px; }
 .carrinho h2 { margin-top: 0; }
 .cl { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; padding: 6px 0; border-bottom: 1px dashed #2c2c2c; }

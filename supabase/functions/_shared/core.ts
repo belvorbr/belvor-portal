@@ -9,6 +9,8 @@ const BLING_BASE = "https://api.bling.com.br/Api/v3";
 const BLING_TOKEN_IDADE_MAX_MS = (5 * 60 + 40) * 60 * 1000;
 
 export const PRAZO_BOLETO: Record<string, number> = { boleto_7: 7, boleto_14: 14, boleto_30: 30 };
+// Para lojas a Bëlvor vende só caixa master: 4 displays (sabores à escolha da loja)
+export const DISPLAYS_POR_MASTER = 4;
 
 export function admin(): SupabaseClient {
   return createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
@@ -281,6 +283,7 @@ export async function enviarBling(sb: SupabaseClient, pedidoId: number) {
     const forma = await formaBling(token, p.plano);
     const venc = p.vencimento ?? hojeBR();
     const fatura = p.vindi_bill_id ? ` · Vindi fatura ${p.vindi_bill_id}` : "";
+    const nCx = (itens ?? []).reduce((s: number, i: any) => s + Number(i.quantidade), 0) / DISPLAYS_POR_MASTER;
     const corpo: any = {
       contato: { id: p.contato_id },
       data: hojeBR(),
@@ -296,7 +299,7 @@ export async function enviarBling(sb: SupabaseClient, pedidoId: number) {
         ...(forma ? { formaPagamento: { id: forma } } : {}),
       }],
       observacoes: p.observacao ?? "",
-      observacoesInternas: `Portal B2B pedido #${p.id} · ${NOME_PLANO[p.plano] ?? p.plano}${fatura} · ${p.email}`,
+      observacoesInternas: `Portal B2B pedido #${p.id} · ${nCx} caixa(s) master · ${NOME_PLANO[p.plano] ?? p.plano}${fatura} · ${p.email}`,
     };
     const criado = await bling(token, "POST", "/pedidos/vendas", corpo);
     const idBling = criado?.data?.id;
