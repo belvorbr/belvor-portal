@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portal PDV · Bëlvor</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="stylesheet" href="brand-fonts.css">
+<link rel="stylesheet" href="portal.css?v=1">
+</head>
+<body>
+<header class="topo">
+  <div class="marca"><img src="simbolo-branco.png" alt="" class="simbolo"><img src="logo-branco.svg" alt="Bëlvor" class="logo"><span class="selo">Portal PDV</span></div>
+  <div class="quem" id="quem" hidden><span id="quem-nome"></span><button type="button" class="link" data-sair>Sair</button></div>
+</header>
+
+<main>
+<section id="tela-carregando" class="cartao estreito"><p class="nota">Carregando…</p></section>
+
+<section id="tela-login" class="cartao estreito" hidden>
+  <h1>Entrar</h1>
+  <p class="nota">Portal de reposição para lojas, empórios e cafés parceiros da Bëlvor.</p>
+  <form id="form-login">
+    <label>E-mail<input type="email" id="login-email" autocomplete="username" required></label>
+    <label>Senha<input type="password" id="login-senha" autocomplete="current-password" required></label>
+    <button type="submit" class="botao">Entrar</button>
+  </form>
+  <p class="msg" id="login-msg" role="status"></p>
+  <div class="links">
+    <button type="button" class="link" id="ir-cadastro">Primeiro acesso: criar minha senha</button>
+    <button type="button" class="link" id="ir-esqueci">Esqueci a senha</button>
+  </div>
+</section>
+
+<section id="tela-cadastro" class="cartao estreito" hidden>
+  <h1>Primeiro acesso</h1>
+  <p class="nota">Use o e-mail que a Bëlvor cadastrou para a sua loja. Você vai receber um e-mail para confirmar.</p>
+  <form id="form-cadastro">
+    <label>E-mail<input type="email" id="cad-email" autocomplete="username" required></label>
+    <label>Crie uma senha (mínimo 8 caracteres)<input type="password" id="cad-senha" autocomplete="new-password" minlength="8" required></label>
+    <button type="submit" class="botao">Criar acesso</button>
+  </form>
+  <p class="msg" id="cad-msg" role="status"></p>
+  <button type="button" class="link volta">← Voltar</button>
+</section>
+
+<section id="tela-esqueci" class="cartao estreito" hidden>
+  <h1>Esqueci a senha</h1>
+  <form id="form-esqueci">
+    <label>E-mail<input type="email" id="esq-email" autocomplete="username" required></label>
+    <button type="submit" class="botao">Enviar link</button>
+  </form>
+  <p class="msg" id="esq-msg" role="status"></p>
+  <button type="button" class="link volta">← Voltar</button>
+</section>
+
+<section id="tela-nova-senha" class="cartao estreito" hidden>
+  <h1>Nova senha</h1>
+  <form id="form-nova">
+    <label>Nova senha (mínimo 8 caracteres)<input type="password" id="nova-senha" autocomplete="new-password" minlength="8" required></label>
+    <button type="submit" class="botao">Salvar</button>
+  </form>
+  <p class="msg" id="nova-msg" role="status"></p>
+</section>
+
+<section id="tela-sem-acesso" class="cartao estreito" hidden>
+  <h1>Acesso ainda não liberado</h1>
+  <p>Seu login funcionou, mas este e-mail ainda não está ligado a uma loja parceira. Fale com a Bëlvor para liberar.</p>
+  <button type="button" class="botao" data-sair>Sair</button>
+</section>
+
+<section id="app" hidden>
+  <nav class="abas" id="abas">
+    <button type="button" data-aba="pedido" class="ativa">Fazer pedido</button>
+    <button type="button" data-aba="historico">Meus pedidos</button>
+    <button type="button" data-aba="admin" hidden>Administração</button>
+  </nav>
+
+  <!-- PEDIDO -->
+  <div class="aba" id="aba-pedido">
+    <div id="sem-pdv-aviso" class="aviso" hidden>Você entrou como administrador e não está ligado a uma loja: dá para ver o catálogo, mas não fazer pedidos. Para testar como PDV, cadastre seu e-mail numa loja na aba Administração.</div>
+    <div class="grade-pedido">
+      <div>
+        <h2>Catálogo</h2>
+        <div class="produtos" id="produtos"></div>
+      </div>
+      <aside class="carrinho cartao">
+        <h2>Seu pedido</h2>
+        <div id="carrinho-linhas"><p class="nota">Escolha as quantidades ao lado.</p></div>
+        <div class="total"><span>Total <button type="button" class="info" data-info="total">ⓘ</button></span><strong id="carrinho-total">R$ 0,00</strong></div>
+        <div class="plano"><span>Pagamento <button type="button" class="info" data-info="plano">ⓘ</button></span><strong id="plano-nome">—</strong></div>
+        <p class="nota" id="plano-explica"></p>
+        <label class="obs">Observação para a Bëlvor (opcional)<textarea id="obs" rows="2" maxlength="500" placeholder="Ex.: entregar após as 14h"></textarea></label>
+        <button type="button" class="botao" id="finalizar" disabled>Finalizar pedido</button>
+        <p class="msg" id="pedido-msg" role="status"></p>
+      </aside>
+    </div>
+    <div id="resultado" class="cartao resultado" hidden></div>
+  </div>
+
+  <!-- HISTÓRICO -->
+  <div class="aba" id="aba-historico" hidden>
+    <div id="hist-admin-filtro" class="aviso" hidden></div>
+    <h2>Pedidos feitos no portal <button type="button" class="info" data-info="portal">ⓘ</button></h2>
+    <div class="tw"><table class="tabela" id="tab-portal"></table></div>
+    <h2>Todos os pedidos e notas fiscais <button type="button" class="info" data-info="bling">ⓘ</button></h2>
+    <div class="tw"><table class="tabela" id="tab-bling"></table></div>
+  </div>
+
+  <!-- ADMIN -->
+  <div class="aba" id="aba-admin" hidden>
+    <div class="cartao">
+      <h2>Liberar acesso de uma loja</h2>
+      <p class="nota">Cadastre o e-mail da pessoa da loja e ligue ao cliente do Bling. Depois avise a loja para abrir o portal e clicar em <em>Primeiro acesso</em> com esse e-mail — ela cria a própria senha.</p>
+      <form id="form-acesso" class="linha-form">
+        <label class="largo">Cliente do Bling
+          <input type="text" id="acc-busca" placeholder="Nome ou CNPJ (mín. 3 letras)" autocomplete="off">
+          <div class="sugestoes" id="acc-sugestoes"></div>
+        </label>
+        <input type="hidden" id="acc-contato">
+        <label>E-mail de acesso<input type="email" id="acc-email" required></label>
+        <label>Plano de pagamento <button type="button" class="info" data-info="plano_admin">ⓘ</button>
+          <select id="acc-plano">
+            <option value="pix">Pix na hora</option>
+            <option value="boleto_7">Boleto 7 dias</option>
+            <option value="boleto_14">Boleto 14 dias</option>
+            <option value="boleto_30">Boleto 30 dias</option>
+            <option value="cartao">Cartão de crédito salvo</option>
+          </select>
+        </label>
+        <label>Nome de quem acessa (opcional)<input type="text" id="acc-nome"></label>
+        <button type="submit" class="botao">Salvar acesso</button>
+      </form>
+      <p class="msg" id="acc-msg" role="status"></p>
+    </div>
+
+    <h2>Acessos cadastrados</h2>
+    <div class="tw"><table class="tabela" id="tab-usuarios"></table></div>
+
+    <h2>Pedidos do portal <button type="button" class="info" data-info="admin_pedidos">ⓘ</button></h2>
+    <div class="tw"><table class="tabela" id="tab-admin-pedidos"></table></div>
+
+    <h2>Lojas que já compram (loja PDV no Bling) <button type="button" class="info" data-info="clientes_pdv">ⓘ</button></h2>
+    <div class="tw"><table class="tabela" id="tab-clientes"></table></div>
+  </div>
+</section>
+</main>
+
+<div id="pop" class="pop" hidden role="tooltip"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="portal.js?v=1"></script>
+</body>
+</html>
