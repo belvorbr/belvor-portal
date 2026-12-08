@@ -6,23 +6,22 @@
 //   { acao: "cancelar", pedido_id, motivo? }                             → admin: cancela fatura Vindi e pedido no Bling
 //   { acao: "fila" }                                                     → serviço (belvor-sync) ou admin
 import {
-  admin, aplicarFatura, cancelarFatura, cancelarPedidoBling, CORS, criarFatura, DISPLAYS_POR_MASTER, enviarBling, json,
-  PRAZO_BOLETO,
+  admin, aplicarFatura, cancelarFatura, cancelarPedidoBling, CORS, criarFatura, DISPLAYS_POR_MASTER, emailDoPortal,
+  enviarBling, json, PRAZO_BOLETO, tokenDe,
   vindiConfigurada, vindiFatura,
 } from "../_shared/core.ts";
 
 const sb = admin();
 
+// Quem chama: o belvor-sync (chave de serviço deste projeto) ou alguém logado no portal (login do projeto portal-b2b)
 async function quemChama(req: Request) {
-  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  const token = tokenDe(req);
   if (!token) return null;
   if (token === Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")) return { servico: true, email: null, admin: true };
-  const { data } = await sb.auth.getUser(token);
-  const email = data?.user?.email?.toLowerCase();
+  const email = await emailDoPortal(token);
   if (!email) return null;
-  const { data: pu } = await sb.from("painel_usuarios").select("papeis, ativo").ilike("email", email).maybeSingle();
-  const ehAdmin = !!pu && pu.ativo !== false && (pu.papeis ?? []).some((p: string) => p === "admin" || p === "comercial");
-  return { servico: false, email, admin: ehAdmin };
+  const { data: ehAdmin } = await sb.rpc("portal_admin_email", { p_email: email });
+  return { servico: false, email, admin: !!ehAdmin };
 }
 
 async function criar(email: string, corpo: any) {

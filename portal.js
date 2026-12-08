@@ -3,9 +3,33 @@
    quem está logado. Pedido e pagamento pela Edge Function portal-pedido.
    A chave abaixo é a pública: sozinha não lê nada. */
 (() => {
-  const SUPABASE_URL = 'https://osxsaqutxsjorfruwjgn.supabase.co';
-  const SUPABASE_KEY = 'sb_publishable_vpm2pu4wK5xtHt32ZTxSBg_Lp0NnTDx';
-  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  // Login: projeto Supabase só do portal (contas separadas das do painel).
+  const LOGIN_URL = 'https://vwpgrjhcqamcgsiknnme.supabase.co';
+  const LOGIN_KEY = 'sb_publishable_kYvzE3QahTQdofu9jdBCQg_XaD_yinb';
+  // Dados (Bling, pedidos, NFs): projeto principal, só pelas funções portal-api e portal-pedido.
+  const DADOS_URL = 'https://osxsaqutxsjorfruwjgn.supabase.co/functions/v1';
+  const DADOS_KEY = 'sb_publishable_vpm2pu4wK5xtHt32ZTxSBg_Lp0NnTDx';
+  const sb = window.supabase.createClient(LOGIN_URL, LOGIN_KEY, { auth: { storageKey: 'belvor-portal-login' } });
+
+  // chama uma função do projeto principal com o token do login do portal; devolve { data, error } como o supabase-js
+  async function funcao(nome, corpo) {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) return { error: { message: 'Faça login de novo.' } };
+    try {
+      const r = await fetch(`${DADOS_URL}/${nome}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}`, apikey: DADOS_KEY },
+        body: JSON.stringify(corpo),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) return { error: { message: j.erro || `Erro ${r.status}` }, data: j, status: r.status };
+      return { data: j };
+    } catch (e) { return { error: { message: 'Sem conexão. Tente de novo.' } }; }
+  }
+  async function api(acao, args) {
+    const r = await funcao('portal-api', { acao, args: args || {} });
+    return r.error ? { error: r.error } : { data: r.data.dados };
+  }
   const $ = (s) => document.querySelector(s);
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   const brl = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -104,7 +128,7 @@
     const { data: { session } } = await sb.auth.getSession();
     if (!session) { mostra('tela-login'); return; }
     iniciado = true;
-    const r = await sb.rpc('portal_eu');
+    const r = await api('eu');
     if (r.error) { mostra('tela-login'); msg('#login-msg', traduz(r.error), 'erro'); return; }
     eu = r.data;
     if (!eu.pdv && !eu.admin) { mostra('tela-sem-acesso'); return; }
@@ -130,7 +154,7 @@
 
   /* ---------- catálogo e carrinho ---------- */
   async function carregarCatalogo() {
-    const r = await sb.rpc('portal_catalogo');
+    const r = await api('catalogo');
     const box = $('#produtos'); box.innerHTML = '';
     if (r.error) { box.append(el('p', 'msg erro', traduz(r.error))); return; }
     catalogo = r.data || [];
@@ -224,12 +248,8 @@
   });
 
   async function chamar(corpo) {
-    const { data, error } = await sb.functions.invoke('portal-pedido', { body: corpo });
-    if (error) {
-      let det = null;
-      try { det = await error.context.json(); } catch (e) { /* sem corpo */ }
-      return { erro: (det && det.erro) || error.message, pedido: det && det.pedido };
-    }
+    const { data, error } = await funcao('portal-pedido', corpo);
+    if (error) return { erro: error.message, pedido: data && data.pedido };
     return data;
   }
 
@@ -300,7 +320,7 @@
 
   async function carregarHistorico(contato) {
     const filtro = $('#hist-admin-filtro');
-    const r = await sb.rpc('portal_historico', contato ? { p_contato_id: contato.id } : {});
+    const r = await api('historico', contato ? { contato_id: contato.id } : {});
     filtro.hidden = !contato;
     if (contato) filtro.textContent = `Vendo como administrador o histórico de: ${contato.nome}`;
     const tp = $('#tab-portal'), tb = $('#tab-bling'); tp.innerHTML = ''; tb.innerHTML = '';
@@ -351,7 +371,7 @@
     buscaT = setTimeout(async () => {
       const q = $('#acc-busca').value.trim(); const box = $('#acc-sugestoes'); box.innerHTML = '';
       if (q.length < 3) return;
-      const r = await sb.rpc('portal_admin_buscar_cliente', { p_q: q });
+      const r = await api('admin_buscar', { q });
       for (const c of r.data || []) {
         const b = el('button'); b.type = 'button';
         b.append(c.nome + ' ', el('small', null, [c.documento, [c.municipio, c.uf].filter(Boolean).join('/')].filter(Boolean).join(' · ')));
@@ -368,8 +388,8 @@
   $('#form-acesso').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     if (!$('#acc-contato').value) { msg('#acc-msg', 'Escolha o cliente do Bling na lista.', 'erro'); return; }
-    const r = await sb.rpc('portal_admin_salvar', {
-      p_email: $('#acc-email').value, p_contato_id: Number($('#acc-contato').value), p_plano: $('#acc-plano').value, p_ativo: true, p_nome: $('#acc-nome').value,
+    const r = await api('admin_salvar', {
+      email: $('#acc-email').value, contato_id: Number($('#acc-contato').value), plano: $('#acc-plano').value, ativo: true, nome: $('#acc-nome').value,
     });
     if (r.error) { msg('#acc-msg', traduz(r.error), 'erro'); return; }
     msg('#acc-msg', `Acesso salvo para ${r.data.email}. Avise a loja: abrir o portal → "Primeiro acesso" com este e-mail.`, 'ok');
@@ -378,7 +398,7 @@
   });
 
   async function carregarAdmin() {
-    const r = await sb.rpc('portal_admin_dados');
+    const r = await api('admin_dados');
     const tu = $('#tab-usuarios'), tp = $('#tab-admin-pedidos'), tc = $('#tab-clientes');
     tu.innerHTML = ''; tp.innerHTML = ''; tc.innerHTML = '';
     if (r.error) { tu.append(el('caption', 'msg erro', traduz(r.error))); return; }
@@ -390,7 +410,7 @@
       const tr = el('tr');
       const sel = el('select'); Object.entries(PLANOS).forEach(([v, t]) => { const o = el('option', null, t); o.value = v; o.selected = v === u.plano; sel.append(o); });
       const salvar = async (plano, ativo) => {
-        const x = await sb.rpc('portal_admin_salvar', { p_email: u.email, p_contato_id: u.contato_id, p_plano: plano, p_ativo: ativo, p_nome: u.nome });
+        const x = await api('admin_salvar', { email: u.email, contato_id: u.contato_id, plano, ativo, nome: u.nome });
         if (x.error) alert(traduz(x.error)); else carregarAdmin();
       };
       sel.onchange = () => salvar(sel.value, u.ativo);

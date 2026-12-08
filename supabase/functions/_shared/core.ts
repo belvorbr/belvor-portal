@@ -18,6 +18,27 @@ export function admin(): SupabaseClient {
   });
 }
 
+// O login do portal fica num projeto Supabase separado do painel (portal-b2b).
+// A chave abaixo é a pública daquele projeto: serve só para perguntar "de quem é este token?".
+const PORTAL_AUTH_URL = Deno.env.get("PORTAL_AUTH_URL") ?? "https://vwpgrjhcqamcgsiknnme.supabase.co";
+const PORTAL_AUTH_KEY = Deno.env.get("PORTAL_AUTH_KEY") ?? "sb_publishable_kYvzE3QahTQdofu9jdBCQg_XaD_yinb";
+
+// Devolve o e-mail (minúsculo) de quem está logado no portal, ou null. Exige e-mail confirmado.
+export async function emailDoPortal(token: string): Promise<string | null> {
+  if (!token) return null;
+  const r = await fetch(`${PORTAL_AUTH_URL}/auth/v1/user`, {
+    headers: { apikey: PORTAL_AUTH_KEY, Authorization: `Bearer ${token}` },
+  });
+  if (!r.ok) return null;
+  const u = await r.json().catch(() => null);
+  if (!u?.email || !(u.email_confirmed_at || u.confirmed_at)) return null;
+  return String(u.email).toLowerCase();
+}
+
+export function tokenDe(req: Request) {
+  return (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+}
+
 export const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
