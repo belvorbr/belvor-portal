@@ -6,7 +6,7 @@
 <title>Portal PDV · Bëlvor</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="brand-fonts.css">
-<link rel="stylesheet" href="portal.css?v=9">
+<link rel="stylesheet" href="portal.css?v=10">
 </head>
 <body>
 <header class="topo">
@@ -137,6 +137,9 @@
 
   <!-- ADMIN -->
   <div class="aba" id="aba-admin" hidden>
+    <h2 style="margin-top:12px">Contas criadas no portal <button type="button" class="info" data-info="contas">ⓘ</button></h2>
+    <div class="tw" style="margin-bottom:22px"><table class="tabela" id="tab-contas"></table></div>
+
     <div class="cartao">
       <h2>Liberar acesso de uma loja</h2>
       <p class="nota">Cadastre o e-mail da pessoa da loja e ligue ao cliente do Bling. Depois avise a loja para abrir o portal e clicar em <em>Primeiro acesso</em> com esse e-mail — ela cria a própria senha. As contas do portal são separadas das do painel: a senha de um não vale no outro.</p>
@@ -168,6 +171,6 @@
 <div id="pop" class="pop" hidden role="tooltip"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="portal.js?v=9"></script>
+<script src="portal.js?v=10"></script>
 </body>
 </html>

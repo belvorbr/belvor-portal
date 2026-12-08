@@ -58,6 +58,8 @@
     frete: ['Frete', 'Frete pago pela Bëlvor (CIF) a partir de 2 caixas master para SP e PR e de 4 caixas para os demais estados e DF. Abaixo disso o frete é por conta da loja (FOB): a Bëlvor informa o valor ou a loja indica a transportadora.'],
     portal: ['Pedidos feitos no portal', 'Cada pedido que você fechou aqui, com a forma de pagamento, a situação e o número do pedido no nosso sistema quando ele já foi registrado.'],
     bling: ['Todos os pedidos e notas fiscais', 'Todos os pedidos de venda da sua loja no sistema da Bëlvor (Bling), inclusive os feitos fora do portal, com a nota fiscal quando já emitida. Atualiza 3 vezes por dia.'],
+    contas: ['Contas criadas no portal', 'Todas as pessoas que já criaram login no portal (e-mail e senha próprios, separados do painel). Criada em = dia do cadastro; e-mail confirmado = clicou no link de confirmação; último login = última vez que entrou.'],
+    contas_acesso: ['O que a conta pode fazer', 'Admin: e-mail com perfil admin ou comercial no painel; vê tudo e compra em nome de qualquer loja. Loja: e-mail ligado a um cliente do Bling em "Acessos cadastrados"; compra para essa loja. Sem acesso: criou login mas não está ligado a nenhuma loja; use "Ligar a uma loja".'],
     condicao_admin: ['Condição de compra hoje', '1º pedido: ainda não tem pedido de venda (fora bonificações) nem pedido pago no portal, então a caixa vai mista (1 display de cada sabor); o pagamento é livre. Vencido: boleto em aberto com vencimento passado no contas a receber do Bling (sincronizado 3 vezes por dia); boleto bloqueado até quitar. Boleto ok: pode pagar em boleto, com o número de parcelas pelo valor do pedido.'],
     admin_pedidos: ['Pedidos do portal', 'Últimos 100 pedidos fechados no portal. "Reconsultar" busca de novo a cobrança na Vindi; "Mandar pro Bling" tenta criar o pedido de venda quando ficou na fila ou deu erro; "Cancelar" cancela a(s) fatura(s) na Vindi (se ainda não pagas) e o pedido de venda no Bling.'],
     clientes_pdv: ['Lojas que já compram', 'Clientes com pedido de venda no setor PDV, com a mesma regra da base B2B do painel: sem pedidos cancelados, reenvios e bonificações. Receita = soma do total desses pedidos. Clique em "Liberar" para preencher o cadastro de acesso.'],
@@ -564,6 +566,33 @@
     tu.innerHTML = ''; tp.innerHTML = ''; tc.innerHTML = '';
     if (r.error) { tu.append(el('caption', 'msg erro', traduz(r.error))); return; }
     const d = r.data;
+
+    // contas de login criadas no portal (todas), com o que cada uma pode fazer
+    const tco = $('#tab-contas'); tco.innerHTML = '';
+    if (!Array.isArray(d.contas)) tco.append(el('caption', 'msg erro', (d.contas && d.contas.erro) || 'Lista de contas indisponível.'));
+    else {
+      cab(tco, [['E-mail'], ['Criada em'], ['E-mail confirmado'], ['Último login'], ['O que pode fazer', false, 'contas_acesso'], ['']]);
+      const bc = el('tbody');
+      for (const c of d.contas) {
+        const tr = el('tr'); const acao = el('td');
+        let pode;
+        if (c.admin) pode = st('Admin: compra para qualquer loja', 'ok');
+        else if (c.contato_id && c.loja_ativa) pode = st(`Loja: ${c.loja || '#' + c.contato_id}`, 'ok');
+        else if (c.contato_id) pode = st(`Loja desativada: ${c.loja || '#' + c.contato_id}`, 'ruim');
+        else {
+          pode = st('Sem acesso', 'alerta');
+          const b = el('button', 'botao sec', 'Ligar a uma loja'); b.type = 'button';
+          b.onclick = () => { $('#acc-email').value = c.email; $('#acc-busca').focus(); $('#form-acesso').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+          acao.append(b);
+        }
+        const td = (x) => { const t = el('td'); t.append(x); return t; };
+        tr.append(el('td', null, c.email), el('td', null, data(c.criado_em)), td(c.confirmado ? st('Sim', 'ok') : st('Não', 'alerta')),
+          el('td', null, c.ultimo_login ? new Date(c.ultimo_login).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—'), td(pode), acao);
+        bc.append(tr);
+      }
+      if (!d.contas.length) { const tr = el('tr'); const t = el('td', 'vazio', 'Nenhuma conta criada ainda.'); t.colSpan = 6; tr.append(t); bc.append(tr); }
+      tco.append(bc);
+    }
 
     cab(tu, [['Loja (Bling)'], ['E-mail'], ['Condição hoje', false, 'condicao_admin'], ['Já criou senha'], ['Ativo'], ['']]);
     let body = el('tbody');

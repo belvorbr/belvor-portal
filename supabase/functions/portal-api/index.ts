@@ -26,6 +26,26 @@ async function emailDoPortal(token: string): Promise<string | null> {
   return String(u.email).toLowerCase();
 }
 
+// Contas de login do portal: lidas no projeto portal-b2b pela função portal_contas, com uma chave interna
+// guardada só no banco (portal_integracao), nunca no código.
+async function contasDoPortal(email: string) {
+  try {
+    const { data: cfg } = await sb.from("portal_integracao").select("chave_contas").eq("id", 1).maybeSingle();
+    if (!cfg?.chave_contas) return { erro: "integração não configurada" };
+    const r = await fetch(`${PORTAL_AUTH_URL}/rest/v1/rpc/portal_contas`, {
+      method: "POST",
+      headers: { apikey: PORTAL_AUTH_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_chave: cfg.chave_contas }),
+    });
+    if (!r.ok) return { erro: `lista de contas indisponível (${r.status})` };
+    const contas = await r.json();
+    const { data, error } = await sb.rpc("portal_contas_classificar", { p_email: email, p_contas: contas });
+    return error ? { erro: error.message } : data;
+  } catch (e) {
+    return { erro: String((e as Error).message ?? e) };
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ erro: "método não suportado" }, 405);
@@ -41,5 +61,7 @@ Deno.serve(async (req) => {
     const status = error.code === "42501" ? 403 : error.code === "28000" ? 401 : 400;
     return json({ erro: error.message }, status);
   }
+  // Administração: junta a lista de contas de login (projeto portal-b2b) com loja/admin de cada uma
+  if (acao === "admin_dados") (data as any).contas = await contasDoPortal(email);
   return json({ dados: data });
 });
