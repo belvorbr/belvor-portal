@@ -5,7 +5,9 @@ import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
 export const LOJA_PDV = 206319214;
 const VINDI_BASE = Deno.env.get("VINDI_API_URL") ?? "https://app.vindi.com.br/api/v1";
 const BLING_BASE = "https://api.bling.com.br/Api/v3";
-// token do Bling dura 6h; o belvor-sync renova a cada ~4h. Mais velho que isso, não usa.
+// Token do app Bling "Portal B2B Bëlvor" (bling_auth_portal), separado do app do dash (bling_auth, só leitura).
+// Dura 6h; o belvor-sync (bling_token.py) renova a cada ~4h. Mais velho que isso, não usa.
+const BLING_TABELA_TOKEN = "bling_auth_portal";
 const BLING_TOKEN_IDADE_MAX_MS = (5 * 60 + 40) * 60 * 1000;
 
 // Para lojas a Bëlvor vende só caixa master: 4 displays (sabores à escolha da loja)
@@ -19,7 +21,7 @@ export const FAIXAS = [
 export const precoUnidade = (caixas: number) => (FAIXAS.find((f) => caixas >= f.min) ?? FAIXAS[FAIXAS.length - 1]).unidade;
 export const PIX_DESCONTO = 0.03; // Pix antecipado: 3% sobre a mercadoria
 export const CARTAO_MAX_PARCELAS = 2;
-// Boleto (a partir do 2º pedido, com crédito aprovado): nº de parcelas pelo valor, vencendo a cada 7 dias
+// Boleto (desde 1 caixa master; bloqueado só com boleto vencido): nº de parcelas pelo valor, vencendo a cada 7 dias
 export function parcelasBoleto(total: number) {
   return total <= 1000 ? 1 : total <= 3000 ? 3 : total <= 6000 ? 4 : total <= 9000 ? 5 : 6;
 }
@@ -313,7 +315,7 @@ export async function aplicarFatura(sb: SupabaseClient, pedido: any, bill: any) 
 
 // ---------------------------------------------------------------- Bling
 async function blingToken(sb: SupabaseClient): Promise<string | null> {
-  const { data } = await sb.from("bling_auth").select("access_token, atualizado_em").eq("id", 1).maybeSingle();
+  const { data } = await sb.from(BLING_TABELA_TOKEN).select("access_token, atualizado_em").eq("id", 1).maybeSingle();
   if (!data?.access_token) return null;
   if (Date.now() - new Date(data.atualizado_em).getTime() > BLING_TOKEN_IDADE_MAX_MS) return null;
   return data.access_token;
@@ -330,7 +332,7 @@ async function bling(token: string, metodo: string, caminho: string, corpo?: unk
   try { dados = txt ? JSON.parse(txt) : {}; } catch { dados = {}; }
   if (!r.ok) {
     const campos = (dados?.error?.fields ?? []).map((f: any) => f.msg).join("; ");
-    if (r.status === 403) throw new Error(`Bling 403: o app do Bling não tem permissão para ${metodo} ${caminho.split("?")[0]} (falta escopo; reautorizar com o escopo de pedidos de venda).`);
+    if (r.status === 403) throw new Error(`Bling 403: o app do Bling não tem permissão para ${metodo} ${caminho.split("?")[0]} (falta escopo no app Portal B2B Bëlvor; reautorizar em "Reautorizar Bling (manual)" com app = portal).`);
     throw new Error(`Bling ${r.status}: ${dados?.error?.description ?? ""} ${campos}`.trim().slice(0, 500));
   }
   return dados;
