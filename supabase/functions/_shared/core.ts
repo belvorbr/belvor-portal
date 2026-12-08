@@ -1,4 +1,4 @@
-// Núcleo do portal B2B: Vindi (cobrança) e Bling (pedido de venda).
+// Núcleo do portal B2B: política comercial, Vindi (cobrança) e Bling (pedido de venda).
 // Segredos vêm só do ambiente da função (painel Supabase → Edge Functions → Secrets).
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
 
@@ -8,9 +8,32 @@ const BLING_BASE = "https://api.bling.com.br/Api/v3";
 // token do Bling dura 6h; o belvor-sync renova a cada ~4h. Mais velho que isso, não usa.
 const BLING_TOKEN_IDADE_MAX_MS = (5 * 60 + 40) * 60 * 1000;
 
-export const PRAZO_BOLETO: Record<string, number> = { boleto_7: 7, boleto_14: 14, boleto_30: 30 };
 // Para lojas a Bëlvor vende só caixa master: 4 displays (sabores à escolha da loja)
 export const DISPLAYS_POR_MASTER = 4;
+
+// ---------------------------------------------------------------- Política comercial B2B
+// Preço por unidade conforme o total de caixas master do pedido (vale para todas as unidades)
+export const FAIXAS = [
+  { min: 10, unidade: 8.70 }, { min: 7, unidade: 9.00 }, { min: 4, unidade: 9.60 }, { min: 1, unidade: 9.90 },
+];
+export const precoUnidade = (caixas: number) => (FAIXAS.find((f) => caixas >= f.min) ?? FAIXAS[FAIXAS.length - 1]).unidade;
+export const PIX_DESCONTO = 0.03; // Pix antecipado: 3% sobre a mercadoria
+export const CARTAO_MAX_PARCELAS = 2;
+// Boleto (a partir do 2º pedido, com crédito aprovado): nº de parcelas pelo valor, vencendo a cada 7 dias
+export function parcelasBoleto(total: number) {
+  return total <= 1000 ? 1 : total <= 3000 ? 3 : total <= 6000 ? 4 : total <= 9000 ? 5 : 6;
+}
+// Divide o valor em n parcelas (os centavos que sobram vão na última)
+export function dividir(total: number, n: number) {
+  const base = Math.floor((total / n) * 100) / 100;
+  const v = Array.from({ length: n }, () => base);
+  v[n - 1] = Number((total - base * (n - 1)).toFixed(2));
+  return v;
+}
+// Frete CIF (pago pela Bëlvor): SP e PR a partir de 2 caixas; demais estados e DF a partir de 4
+export const freteCIF = (uf: string | null, caixas: number) =>
+  caixas >= (["SP", "PR"].includes(String(uf ?? "").toUpperCase()) ? 2 : 4);
+export const ehBoleto = (plano: string) => String(plano ?? "").startsWith("boleto");
 
 export function admin(): SupabaseClient {
   return createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
@@ -138,7 +161,7 @@ async function vindiProduto(): Promise<number> {
 
 async function vindiMetodo(plano: string): Promise<string> {
   if (plano === "cartao") return "credit_card";
-  if (plano.startsWith("boleto")) return "bank_slip";
+  if (ehBoleto(plano)) return "bank_slip";
   // Pix: o código depende do gateway configurado na conta; procura um método ativo com "pix"
   const m = await vindi("GET", "/payment_methods?per_page=50");
   const pix = (m?.payment_methods ?? []).find((x: any) => /pix/i.test(`${x.code} ${x.public_name} ${x.name}`) && x.status !== "inactive");
@@ -176,22 +199,7 @@ export async function vindiFatura(id: number) {
   return (await vindi("GET", `/bills/${id}`)).bill;
 }
 
-export async function criarFatura(sb: SupabaseClient, u: any, pedido: any, itens: any[]) {
-  const cliente = await vindiCliente(sb, u, !!PRAZO_BOLETO[pedido.plano]);
-  const produto = await vindiProduto();
-  const metodo = await vindiMetodo(pedido.plano);
-  const corpo: any = {
-    customer_id: cliente,
-    payment_method_code: metodo,
-    code: `portal-${pedido.id}`,
-    bill_items: itens.map((i) => ({
-      product_id: produto,
-      amount: Number((i.quantidade * i.preco).toFixed(2)),
-      description: `${i.quantidade}x ${i.nome}`,
-    })),
-    metadata: { portal_pedido: String(pedido.id), contato_bling: String(u.contato_id) },
-  };
-  if (PRAZO_BOLETO[pedido.plano]) corpo.due_at = hojeBR(PRAZO_BOLETO[pedido.plano]);
+async function umaFatura(corpo: any) {
   let bill = (await vindi("POST", "/bills", corpo)).bill;
   if (bill.status === "review") {
     await vindi("POST", `/bills/${bill.id}/approve`, {});
@@ -202,14 +210,79 @@ export async function criarFatura(sb: SupabaseClient, u: any, pedido: any, itens
   return bill;
 }
 
+// linhas da fatura com o valor já descontado (Pix), somando exatamente o total do pedido
+function linhasFatura(produto: number, pedido: any, itens: any[]) {
+  const brutos = itens.map((i) => Number((i.quantidade * i.preco).toFixed(2)));
+  const fator = Number(pedido.total) / brutos.reduce((s, v) => s + v, 0);
+  const vals = brutos.map((v) => Math.round(v * fator * 100) / 100);
+  vals[vals.length - 1] = Number((Number(pedido.total) - vals.slice(0, -1).reduce((s, v) => s + v, 0)).toFixed(2));
+  return itens.map((i, k) => ({ product_id: produto, amount: vals[k], description: `${i.quantidade}x ${i.nome}` }));
+}
+
+const falhouTransacao = (bill: any) => ["rejected", "failure"].includes(resumoFatura(bill).transacao_status ?? "");
+
+// Cria a cobrança na Vindi. Pix/cartão: uma fatura (cartão com até 2 parcelas, na própria fatura).
+// Boleto parcelado: uma fatura por parcela, vencendo a cada 7 dias. Devolve a fatura principal e as parcelas.
+export async function criarFatura(sb: SupabaseClient, u: any, pedido: any, itens: any[]) {
+  const cliente = await vindiCliente(sb, u, ehBoleto(pedido.plano));
+  const produto = await vindiProduto();
+  const metodo = await vindiMetodo(pedido.plano);
+  const base = {
+    customer_id: cliente, payment_method_code: metodo,
+    metadata: { portal_pedido: String(pedido.id), contato_bling: String(u.contato_id) },
+  };
+  if (!ehBoleto(pedido.plano)) {
+    const corpo: any = { ...base, code: `portal-${pedido.id}`, bill_items: linhasFatura(produto, pedido, itens) };
+    if (pedido.plano === "cartao" && Number(pedido.parcelas) > 1) corpo.installments = Number(pedido.parcelas);
+    return { bill: await umaFatura(corpo), parcelas: null };
+  }
+  const n = Math.max(1, Number(pedido.parcelas) || 1);
+  const valores = dividir(Number(pedido.total), n);
+  const parcelas: any[] = [];
+  const cancelarTodas = async () => {
+    for (const p of parcelas) { try { await cancelarFatura(p.bill_id); } catch { /* segue */ } }
+  };
+  try {
+    for (let k = 0; k < n; k++) {
+      const venc = hojeBR(7 * (k + 1));
+      const bill = await umaFatura({
+        ...base, code: n > 1 ? `portal-${pedido.id}-${k + 1}` : `portal-${pedido.id}`, due_at: venc,
+        bill_items: [{ product_id: produto, amount: valores[k], description: `Pedido portal #${pedido.id} · parcela ${k + 1}/${n}` }],
+      });
+      const r = resumoFatura(bill);
+      if (falhouTransacao(bill)) {
+        // uma parcela não saiu: não deixa as outras soltas na Vindi; devolve a que falhou (vira erro no pedido)
+        await cancelarTodas();
+        return { bill, parcelas: null };
+      }
+      parcelas.push({ n: k + 1, vencimento: venc, valor: valores[k], bill_id: bill.id, status: r.fatura_status, boleto_url: r.boleto_url ?? r.url });
+    }
+  } catch (e) {
+    await cancelarTodas();
+    throw e;
+  }
+  return { bill: await vindiFatura(parcelas[0].bill_id), parcelas };
+}
+
+// Atualiza a situação de uma parcela de boleto (webhook das parcelas 2..n)
+export async function aplicarParcela(sb: SupabaseClient, pedido: any, bill: any) {
+  const r = resumoFatura(bill);
+  const lista = (pedido.parcelas_detalhe ?? []).map((p: any) =>
+    Number(p.bill_id) === Number(bill.id) ? { ...p, status: r.fatura_status, boleto_url: r.boleto_url ?? p.boleto_url } : p);
+  const upd: any = { parcelas_detalhe: lista, atualizado_em: new Date().toISOString() };
+  if (!pedido.pago_em && lista.every((p: any) => p.status === "paid")) upd.pago_em = new Date().toISOString();
+  await sb.from("portal_pedidos").update(upd).eq("id", pedido.id);
+}
+
 // Aplica o estado da fatura ao pedido; devolve o pedido atualizado
 export async function aplicarFatura(sb: SupabaseClient, pedido: any, bill: any) {
   const r = resumoFatura(bill);
   const pago = r.fatura_status === "paid" || r.cobranca_status === "paid";
   const cancelado = r.fatura_status === "canceled";
   const recusado = ["rejected", "failure"].includes(r.transacao_status ?? "") && !pago;
+  const boleto = ehBoleto(pedido.plano);
   // boleto e Pix: transação recusada = a cobrança nem chegou a ser gerada
-  const boletoFalhou = (!!PRAZO_BOLETO[pedido.plano] || pedido.plano === "pix") && recusado;
+  const boletoFalhou = (boleto || pedido.plano === "pix") && recusado;
   const upd: any = {
     vindi_bill_id: bill.id,
     vindi_status: r.fatura_status,
@@ -217,15 +290,21 @@ export async function aplicarFatura(sb: SupabaseClient, pedido: any, bill: any) 
     atualizado_em: new Date().toISOString(),
   };
   if (r.vencimento) upd.vencimento = String(r.vencimento).slice(0, 10);
-  const boleto = !!PRAZO_BOLETO[pedido.plano];
-  if (pago && !pedido.pago_em) upd.pago_em = new Date().toISOString();
+  if (Array.isArray(pedido.parcelas_detalhe)) {
+    upd.parcelas_detalhe = pedido.parcelas_detalhe.map((p: any) =>
+      Number(p.bill_id) === Number(bill.id) ? { ...p, status: r.fatura_status, boleto_url: r.boleto_url ?? p.boleto_url } : p);
+  }
+  // boleto parcelado: "pago" só quando todas as parcelas estão pagas
+  const todasPagas = boleto && Array.isArray(upd.parcelas_detalhe) && upd.parcelas_detalhe.length > 1
+    ? upd.parcelas_detalhe.every((p: any) => p.status === "paid") : pago;
+  if (todasPagas && !pedido.pago_em) upd.pago_em = new Date().toISOString();
   if ((pago || (boleto && !boletoFalhou)) && !cancelado && pedido.status !== "cancelado") upd.pronto_bling = true;
   if ((cancelado || boletoFalhou) && !pago) upd.pronto_bling = false;
   if (!pedido.bling_pedido_id) {
     if (cancelado) upd.status = "cancelado";
     else if (boletoFalhou) { upd.status = "erro"; upd.erro = `${pedido.plano === "pix" ? "Pix" : "Boleto"} não foi gerado pela Vindi: ${r.transacao_mensagem ?? "sem detalhe"}`; }
     else if (recusado && pedido.plano === "cartao") upd.status = "recusado";
-    else if (pago) upd.status = "pago";
+    else if (todasPagas) upd.status = "pago";
     else upd.status = "aguardando_pagamento";
   }
   const { data } = await sb.from("portal_pedidos").update(upd).eq("id", pedido.id).select().single();
@@ -258,18 +337,19 @@ async function bling(token: string, metodo: string, caminho: string, corpo?: unk
 }
 
 // tipoPagamento do Bling (tabela SEFAZ): 3 cartão de crédito, 15 boleto, 17 Pix
-const TIPO_BLING: Record<string, number> = { cartao: 3, pix: 17, boleto_7: 15, boleto_14: 15, boleto_30: 15 };
 async function formaBling(token: string, plano: string): Promise<number | null> {
   const lista = (await bling(token, "GET", "/formas-pagamentos?limite=100"))?.data ?? [];
-  const tipo = TIPO_BLING[plano];
+  const tipo = plano === "cartao" ? 3 : plano === "pix" ? 17 : 15;
   const doTipo = lista.filter((f: any) => Number(f.tipoPagamento) === tipo && Number(f.situacao ?? 1) === 1);
   const vindi = doTipo.find((f: any) => /vindi/i.test(f.descricao ?? ""));
   return (vindi ?? doTipo[0])?.id ?? null;
 }
 
 const NOME_PLANO: Record<string, string> = {
-  pix: "Pix", cartao: "Cartão de crédito", boleto_7: "Boleto 7 dias", boleto_14: "Boleto 14 dias", boleto_30: "Boleto 30 dias",
+  pix: "Pix antecipado", cartao: "Cartão de crédito", boleto: "Boleto",
+  boleto_7: "Boleto 7 dias", boleto_14: "Boleto 14 dias", boleto_30: "Boleto 30 dias",
 };
+const nomePlano = (p: any) => `${NOME_PLANO[p.plano] ?? p.plano}${Number(p.parcelas) > 1 ? ` em ${p.parcelas}x` : ""}`;
 
 // Cancela a fatura na Vindi (só se não estiver paga)
 export async function cancelarFatura(id: number) {
@@ -302,9 +382,20 @@ export async function enviarBling(sb: SupabaseClient, pedidoId: number) {
     }
     const { data: itens } = await sb.from("portal_pedidos_itens").select("*").eq("pedido_id", p.id);
     const forma = await formaBling(token, p.plano);
-    const venc = p.vencimento ?? hojeBR();
     const fatura = p.vindi_bill_id ? ` · Vindi fatura ${p.vindi_bill_id}` : "";
-    const nCx = (itens ?? []).reduce((s: number, i: any) => s + Number(i.quantidade), 0) / DISPLAYS_POR_MASTER;
+    const nCx = p.caixas_master ?? (itens ?? []).reduce((s: number, i: any) => s + Number(i.quantidade), 0) / DISPLAYS_POR_MASTER;
+    const comForma = forma ? { formaPagamento: { id: forma } } : {};
+    // boleto parcelado: uma parcela por boleto; Pix/cartão: uma parcela com o total
+    const parcelas = Array.isArray(p.parcelas_detalhe) && p.parcelas_detalhe.length
+      ? p.parcelas_detalhe.map((x: any) => ({
+          dataVencimento: x.vencimento, valor: Number(x.valor),
+          observacoes: `Boleto ${x.n}/${p.parcelas_detalhe.length} · Vindi fatura ${x.bill_id}`, ...comForma,
+        }))
+      : [{
+          dataVencimento: p.vencimento ?? hojeBR(), valor: Number(p.total),
+          observacoes: `${nomePlano(p)}${p.pago_em ? " · pago" : ""}${fatura}`, ...comForma,
+        }];
+    const desc = Number(p.desconto) > 0 ? ` · desconto Pix R$ ${Number(p.desconto).toFixed(2)}` : "";
     const corpo: any = {
       contato: { id: p.contato_id },
       data: hojeBR(),
@@ -313,14 +404,14 @@ export async function enviarBling(sb: SupabaseClient, pedidoId: number) {
       itens: (itens ?? []).map((i: any) => ({
         produto: { id: i.produto_id }, codigo: i.codigo, quantidade: i.quantidade, valor: Number(i.preco),
       })),
-      parcelas: [{
-        dataVencimento: venc,
-        valor: Number(p.total),
-        observacoes: `${NOME_PLANO[p.plano] ?? p.plano}${p.pago_em ? " · pago" : ""}${fatura}`,
-        ...(forma ? { formaPagamento: { id: forma } } : {}),
-      }],
+      ...(Number(p.desconto) > 0 ? { desconto: { valor: Number(p.desconto), unidade: "REAL" } } : {}),
+      parcelas,
+      // fretePorConta: 0 = CIF (remetente paga), 1 = FOB (destinatário paga)
+      ...(p.frete ? { transporte: { fretePorConta: p.frete === "CIF" ? 0 : 1 } } : {}),
       observacoes: p.observacao ?? "",
-      observacoesInternas: `Portal B2B pedido #${p.id} · ${nCx} caixa(s) master · ${NOME_PLANO[p.plano] ?? p.plano}${fatura} · ${p.email}`,
+      observacoesInternas: `Portal B2B pedido #${p.id} · ${nCx} caixa(s) master` +
+        `${p.preco_unidade ? ` a R$ ${Number(p.preco_unidade).toFixed(2)}/un` : ""} · ${nomePlano(p)}${desc}` +
+        `${p.frete ? ` · frete ${p.frete}` : ""}${fatura} · ${p.email}`,
     };
     const criado = await bling(token, "POST", "/pedidos/vendas", corpo);
     const idBling = criado?.data?.id;

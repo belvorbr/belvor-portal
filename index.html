@@ -6,7 +6,7 @@
 <title>Portal PDV · Bëlvor</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="brand-fonts.css">
-<link rel="stylesheet" href="portal.css?v=5">
+<link rel="stylesheet" href="portal.css?v=6">
 </head>
 <body>
 <header class="topo">
@@ -85,7 +85,9 @@
         <div class="master cartao">
           <div class="master-passo"><span class="passo">1</span>
             <div><h2>Quantas caixas master? <button type="button" class="info" data-info="master">ⓘ</button></h2>
-            <p class="nota">Cada caixa master leva <strong>4 displays</strong> de 12 unidades (48 unidades).</p></div>
+            <p class="nota">Cada caixa master leva <strong>4 displays</strong> de 12 unidades (48 unidades). Quanto mais caixas, menor o preço por unidade <button type="button" class="info" data-info="faixas">ⓘ</button></p>
+            <div class="faixas" id="faixas"></div>
+            <p class="nota faixa-dica" id="faixa-dica"></p></div>
           </div>
           <div class="qtd master-qtd">
             <button type="button" id="master-menos" aria-label="Menos caixas master">−</button>
@@ -98,14 +100,17 @@
           <div><h2>Monte com os sabores <button type="button" class="info" data-info="montar">ⓘ</button></h2>
           <p class="nota"><span id="contador" class="contador">0 de 4 displays</span> · <button type="button" class="link" id="sugestao">Preencher 1 de cada sabor por caixa</button></p></div>
         </div>
+        <div id="primeiro-aviso" class="aviso" hidden>Primeiro pedido: cada caixa master vai <strong>mista, com 1 display de cada sabor</strong>, para a loja conhecer o portfólio. Nas reposições você monta como quiser.</div>
         <div class="produtos" id="produtos"></div>
       </div>
       <aside class="carrinho cartao">
         <h2>Seu pedido</h2>
         <div id="carrinho-linhas"><p class="nota">Escolha os sabores ao lado.</p></div>
+        <h3 class="nota" style="margin:16px 0 0">Forma de pagamento <button type="button" class="info" data-info="plano">ⓘ</button></h3>
+        <div class="pagamentos" id="pagamentos"></div>
+        <div class="resumo" id="resumo"></div>
         <div class="total"><span>Total <button type="button" class="info" data-info="total">ⓘ</button></span><strong id="carrinho-total">R$ 0,00</strong></div>
-        <div class="plano"><span>Pagamento <button type="button" class="info" data-info="plano">ⓘ</button></span><strong id="plano-nome">—</strong></div>
-        <p class="nota" id="plano-explica"></p>
+        <p class="nota" id="frete-nota"></p>
         <label class="obs">Observação para a Bëlvor (opcional)<textarea id="obs" rows="2" maxlength="500" placeholder="Ex.: entregar após as 14h"></textarea></label>
         <button type="button" class="botao" id="finalizar" disabled>Finalizar pedido</button>
         <p class="msg" id="pedido-msg" role="status"></p>
@@ -135,14 +140,8 @@
         </label>
         <input type="hidden" id="acc-contato">
         <label>E-mail de acesso<input type="email" id="acc-email" required></label>
-        <label>Plano de pagamento <button type="button" class="info" data-info="plano_admin">ⓘ</button>
-          <select id="acc-plano">
-            <option value="pix">Pix na hora</option>
-            <option value="boleto_7">Boleto 7 dias</option>
-            <option value="boleto_14">Boleto 14 dias</option>
-            <option value="boleto_30">Boleto 30 dias</option>
-            <option value="cartao">Cartão de crédito salvo</option>
-          </select>
+        <label>Boleto <button type="button" class="info" data-info="plano_admin">ⓘ</button>
+          <span class="opcao" style="margin-top:5px"><input type="checkbox" id="acc-boleto"> Crédito aprovado</span>
         </label>
         <label>Nome de quem acessa (opcional)<input type="text" id="acc-nome"></label>
         <button type="submit" class="botao">Salvar acesso</button>
@@ -165,6 +164,6 @@
 <div id="pop" class="pop" hidden role="tooltip"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="portal.js?v=5"></script>
+<script src="portal.js?v=6"></script>
 </body>
 </html>
