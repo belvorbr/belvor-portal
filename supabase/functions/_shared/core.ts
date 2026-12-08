@@ -31,12 +31,14 @@ export function hojeBR(somaDias = 0): string {
 }
 
 // ---------------------------------------------------------------- Vindi
+// a chave pode vir colada com espaço ou quebra de linha no fim
+const chaveVindi = () => (Deno.env.get("VINDI_API_KEY") ?? "").trim();
 export function vindiConfigurada() {
-  return !!Deno.env.get("VINDI_API_KEY");
+  return !!chaveVindi();
 }
 
 async function vindi(metodo: string, caminho: string, corpo?: unknown) {
-  const chave = Deno.env.get("VINDI_API_KEY");
+  const chave = chaveVindi();
   if (!chave) throw new Error("Pagamento ainda não configurado (falta a chave da Vindi).");
   const r = await fetch(VINDI_BASE + caminho, {
     method: metodo,
@@ -53,23 +55,48 @@ async function vindi(metodo: string, caminho: string, corpo?: unknown) {
   return dados;
 }
 
-async function vindiCliente(sb: SupabaseClient, u: any): Promise<number> {
-  if (u.vindi_customer_id) return u.vindi_customer_id;
+// Endereço do cliente no Bling, no formato da Vindi (o boleto exige endereço)
+async function enderecoBling(sb: SupabaseClient, contatoId: number) {
+  const token = await blingToken(sb);
+  if (!token) return null;
+  try {
+    const g = (await bling(token, "GET", `/contatos/${contatoId}`))?.data?.endereco?.geral ?? {};
+    if (!g.endereco) return null;
+    return {
+      street: g.endereco, number: g.numero || "S/N", additional_details: g.complemento || undefined,
+      zipcode: String(g.cep ?? "").replace(/\D/g, ""), neighborhood: g.bairro || undefined,
+      city: g.municipio, state: g.uf, country: "BR",
+    };
+  } catch { return null; }
+}
+
+async function vindiCliente(sb: SupabaseClient, u: any, precisaEndereco: boolean): Promise<number> {
   const codigo = `bling-${u.contato_id}`;
-  const achou = await vindi("GET", `/customers?query=${encodeURIComponent(`code=${codigo}`)}`);
-  let id = achou?.customers?.[0]?.id;
+  let id = u.vindi_customer_id;
+  let cliente: any = null;
+  if (id) cliente = (await vindi("GET", `/customers/${id}`)).customer;
+  else {
+    const achou = await vindi("GET", `/customers?query=${encodeURIComponent(`code=${codigo}`)}`);
+    cliente = achou?.customers?.[0] ?? null;
+    id = cliente?.id;
+  }
   if (!id) {
     const { data: c } = await sb.from("contatos").select("nome, numero_documento").eq("id", u.contato_id).maybeSingle();
     const doc = (c?.numero_documento ?? "").replace(/\D/g, "");
+    const end = await enderecoBling(sb, u.contato_id);
     const novo = await vindi("POST", "/customers", {
       name: c?.nome ?? u.nome ?? u.email,
       email: u.email,
       code: codigo,
       ...(doc.length === 11 || doc.length === 14 ? { registry_code: doc } : {}),
+      ...(end ? { address: end } : {}),
     });
     id = novo.customer.id;
+  } else if (precisaEndereco && !cliente?.address?.street) {
+    const end = await enderecoBling(sb, u.contato_id);
+    if (end) await vindi("PUT", `/customers/${id}`, { address: end });
   }
-  await sb.from("portal_usuarios").update({ vindi_customer_id: id }).eq("email", u.email);
+  if (id !== u.vindi_customer_id) await sb.from("portal_usuarios").update({ vindi_customer_id: id }).eq("email", u.email);
   return id;
 }
 
@@ -127,7 +154,7 @@ export async function vindiFatura(id: number) {
 }
 
 export async function criarFatura(sb: SupabaseClient, u: any, pedido: any, itens: any[]) {
-  const cliente = await vindiCliente(sb, u);
+  const cliente = await vindiCliente(sb, u, !!PRAZO_BOLETO[pedido.plano]);
   const produto = await vindiProduto();
   const metodo = await vindiMetodo(pedido.plano);
   const corpo: any = {
@@ -158,6 +185,8 @@ export async function aplicarFatura(sb: SupabaseClient, pedido: any, bill: any) 
   const pago = r.fatura_status === "paid" || r.cobranca_status === "paid";
   const cancelado = r.fatura_status === "canceled";
   const recusado = ["rejected", "failure"].includes(r.transacao_status ?? "") && !pago;
+  // boleto e Pix: transação recusada = a cobrança nem chegou a ser gerada
+  const boletoFalhou = (!!PRAZO_BOLETO[pedido.plano] || pedido.plano === "pix") && recusado;
   const upd: any = {
     vindi_bill_id: bill.id,
     vindi_status: r.fatura_status,
@@ -167,10 +196,11 @@ export async function aplicarFatura(sb: SupabaseClient, pedido: any, bill: any) 
   if (r.vencimento) upd.vencimento = String(r.vencimento).slice(0, 10);
   const boleto = !!PRAZO_BOLETO[pedido.plano];
   if (pago && !pedido.pago_em) upd.pago_em = new Date().toISOString();
-  if ((pago || boleto) && !cancelado && pedido.status !== "cancelado") upd.pronto_bling = true;
-  if (cancelado && !pago) upd.pronto_bling = false;
+  if ((pago || (boleto && !boletoFalhou)) && !cancelado && pedido.status !== "cancelado") upd.pronto_bling = true;
+  if ((cancelado || boletoFalhou) && !pago) upd.pronto_bling = false;
   if (!pedido.bling_pedido_id) {
     if (cancelado) upd.status = "cancelado";
+    else if (boletoFalhou) { upd.status = "erro"; upd.erro = `${pedido.plano === "pix" ? "Pix" : "Boleto"} não foi gerado pela Vindi: ${r.transacao_mensagem ?? "sem detalhe"}`; }
     else if (recusado && pedido.plano === "cartao") upd.status = "recusado";
     else if (pago) upd.status = "pago";
     else upd.status = "aguardando_pagamento";
@@ -198,6 +228,7 @@ async function bling(token: string, metodo: string, caminho: string, corpo?: unk
   try { dados = txt ? JSON.parse(txt) : {}; } catch { dados = {}; }
   if (!r.ok) {
     const campos = (dados?.error?.fields ?? []).map((f: any) => f.msg).join("; ");
+    if (r.status === 403) throw new Error(`Bling 403: o app do Bling não tem permissão para ${metodo} ${caminho.split("?")[0]} (falta escopo; reautorizar com o escopo de pedidos de venda).`);
     throw new Error(`Bling ${r.status}: ${dados?.error?.description ?? ""} ${campos}`.trim().slice(0, 500));
   }
   return dados;
