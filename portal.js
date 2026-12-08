@@ -53,12 +53,11 @@
     total: ['Total do pedido', 'Subtotal = caixas master × 48 unidades × preço por unidade da faixa. No Pix antecipado sai 3% de desconto sobre a mercadoria. Frete não incluído: veja a nota de frete abaixo do total.'],
     master: ['Caixa master', 'A Bëlvor vende para lojas só em caixa master: 4 displays de 12 unidades (48 unidades). Pedido mínimo: 1 caixa. Escolha quantas caixas quer e depois monte os sabores.'],
     montar: ['Montar as caixas', 'Distribua os displays entre os sabores até completar 4 por caixa master. Os sabores não se misturam dentro do mesmo display. No primeiro pedido cada caixa vai com 1 display de cada sabor.'],
-    plano: ['Forma de pagamento', 'Pix antecipado: 3% de desconto; o pedido segue quando o Pix cai. Cartão de crédito: em 1x ou 2x, pela página segura de pagamento. Boleto: a partir do 2º pedido, com crédito aprovado pela Bëlvor; o número de boletos depende do valor (até R$ 1.000: 1 boleto em 7 dias; até R$ 3.000: 3 boletos, 7/14/21 dias; até R$ 6.000: 4; até R$ 9.000: 5; acima: 6, sempre de 7 em 7 dias). Com boleto vencido em aberto, o boleto fica bloqueado até a quitação.'],
+    plano: ['Forma de pagamento', 'Pix antecipado: 3% de desconto; o pedido segue quando o Pix cai. Cartão de crédito: em 1x ou 2x, pela página segura de pagamento. Boleto: a partir do 2º pedido; o número de boletos depende do valor (até R$ 1.000: 1 boleto em 7 dias; até R$ 3.000: 3 boletos, 7/14/21 dias; até R$ 6.000: 4; até R$ 9.000: 5; acima: 6, sempre de 7 em 7 dias). Com boleto vencido em aberto, o boleto fica bloqueado até a quitação.'],
     frete: ['Frete', 'Frete pago pela Bëlvor (CIF) a partir de 2 caixas master para SP e PR e de 4 caixas para os demais estados e DF. Abaixo disso o frete é por conta da loja (FOB): a Bëlvor informa o valor ou a loja indica a transportadora.'],
     portal: ['Pedidos feitos no portal', 'Cada pedido que você fechou aqui, com a forma de pagamento, a situação e o número do pedido no nosso sistema quando ele já foi registrado.'],
     bling: ['Todos os pedidos e notas fiscais', 'Todos os pedidos de venda da sua loja no sistema da Bëlvor (Bling), inclusive os feitos fora do portal, com a nota fiscal quando já emitida. Atualiza 3 vezes por dia.'],
-    plano_admin: ['Boleto (crédito aprovado)', 'Marque quando a Bëlvor aprovar crédito para a loja. O boleto só aparece para ela a partir do 2º pedido e se não houver boleto vencido em aberto no Bling. Pix (-3%) e cartão em até 2x estão sempre disponíveis.'],
-    condicao_admin: ['Condição de compra hoje', '1º pedido: ainda não tem pedido de venda (fora bonificações) nem pedido pago no portal, então só Pix ou cartão. Vencido: boleto em aberto com vencimento passado no contas a receber do Bling (sincronizado 3 vezes por dia). Boleto ok: tudo liberado.'],
+    condicao_admin: ['Condição de compra hoje', '1º pedido: ainda não tem pedido de venda (fora bonificações) nem pedido pago no portal, então só Pix ou cartão. Vencido: boleto em aberto com vencimento passado no contas a receber do Bling (sincronizado 3 vezes por dia); boleto bloqueado até quitar. Boleto ok: pode pagar em boleto, com o número de parcelas pelo valor do pedido.'],
     admin_pedidos: ['Pedidos do portal', 'Últimos 100 pedidos fechados no portal. "Reconsultar" busca de novo a cobrança na Vindi; "Mandar pro Bling" tenta criar o pedido de venda quando ficou na fila ou deu erro; "Cancelar" cancela a(s) fatura(s) na Vindi (se ainda não pagas) e o pedido de venda no Bling.'],
     clientes_pdv: ['Lojas que já compram', 'Clientes com pedido de venda no setor PDV, com a mesma regra da base B2B do painel: sem pedidos cancelados, reenvios e bonificações. Receita = soma do total desses pedidos. Clique em "Liberar" para preencher o cadastro de acesso.'],
     situacao_portal: ['Situação', 'Aguardando pagamento: cobrança gerada, ainda não paga. Pago: pagamento confirmado, entrando no Bling. Registrado: pedido de venda criado (no boleto, isso acontece antes do pagamento). Recusado: o cartão não passou. Erro: algo falhou; a Bëlvor vê e resolve.'],
@@ -256,11 +255,11 @@
       parc.append(b);
     });
     box.append(opcao('cartao', 'Cartão de crédito', 'Em até 2x, na página segura de pagamento.', null, true, parc));
-    // Boleto: 2º pedido em diante, crédito aprovado, sem vencidos; nº de boletos pelo valor
+    // Boleto: 2º pedido em diante, sem vencidos; nº de boletos pelo valor do pedido
     const n = parcelasBoleto(c.cheio);
     const dias = Array.from({ length: n }, (_, k) => 7 * (k + 1)).join(' / ');
     const ok = !!cond.boleto_ok;
-    const det = ok ? `${n === 1 ? '1 boleto' : `${n} boletos de ${brl(c.cheio / n)}`}, vencendo em ${dias} dias. O pedido segue na hora.` : (cond.boleto_motivo || 'Boleto depende de aprovação de crédito.');
+    const det = ok ? `${n === 1 ? '1 boleto' : `${n} boletos de ${brl(c.cheio / n)}`}, vencendo em ${dias} dias. O pedido segue na hora.` : (cond.boleto_motivo || 'Boleto disponível a partir do 2º pedido.');
     if (!ok && pagamento === 'boleto') pagamento = 'pix';
     box.append(opcao('boleto', `Boleto${ok ? ` · ${n}x` : ''}`, det, ok ? brl(c.cheio) : null, ok));
   }
@@ -501,7 +500,7 @@
     ev.preventDefault();
     if (!$('#acc-contato').value) { msg('#acc-msg', 'Escolha o cliente do Bling na lista.', 'erro'); return; }
     const r = await api('admin_salvar', {
-      email: $('#acc-email').value, contato_id: Number($('#acc-contato').value), boleto_liberado: $('#acc-boleto').checked, ativo: true, nome: $('#acc-nome').value,
+      email: $('#acc-email').value, contato_id: Number($('#acc-contato').value), ativo: true, nome: $('#acc-nome').value,
     });
     if (r.error) { msg('#acc-msg', traduz(r.error), 'erro'); return; }
     msg('#acc-msg', `Acesso salvo para ${r.data.email}. Avise a loja: abrir o portal → "Primeiro acesso" com este e-mail.`, 'ok');
@@ -513,7 +512,6 @@
     if (!c) return st('—');
     if (c.primeiro_pedido) return st('1º pedido: Pix ou cartão', 'alerta');
     if (c.vencidos_qtd > 0) return st(`Vencido: ${c.vencidos_qtd} · ${brl(c.vencidos_valor)}`, 'ruim');
-    if (!c.boleto_liberado) return st('Sem crédito: Pix ou cartão', '');
     return st('Boleto ok', 'ok');
   }
 
@@ -524,24 +522,23 @@
     if (r.error) { tu.append(el('caption', 'msg erro', traduz(r.error))); return; }
     const d = r.data;
 
-    cab(tu, [['Loja (Bling)'], ['E-mail'], ['Boleto liberado', false, 'plano_admin'], ['Condição hoje', false, 'condicao_admin'], ['Já criou senha'], ['Ativo'], ['']]);
+    cab(tu, [['Loja (Bling)'], ['E-mail'], ['Condição hoje', false, 'condicao_admin'], ['Já criou senha'], ['Ativo'], ['']]);
     let body = el('tbody');
     for (const u of d.usuarios) {
       const tr = el('tr');
-      const salvar = async (boleto, ativo) => {
-        const x = await api('admin_salvar', { email: u.email, contato_id: u.contato_id, plano: u.plano, boleto_liberado: boleto, ativo, nome: u.nome });
+      const salvar = async (ativo) => {
+        const x = await api('admin_salvar', { email: u.email, contato_id: u.contato_id, plano: u.plano, ativo, nome: u.nome });
         if (x.error) alert(traduz(x.error)); else carregarAdmin();
       };
-      const bo = el('input'); bo.type = 'checkbox'; bo.checked = !!u.boleto_liberado; bo.style.width = 'auto'; bo.onchange = () => salvar(bo.checked, u.ativo);
-      const at = el('input'); at.type = 'checkbox'; at.checked = u.ativo; at.style.width = 'auto'; at.onchange = () => salvar(!!u.boleto_liberado, at.checked);
+      const at = el('input'); at.type = 'checkbox'; at.checked = u.ativo; at.style.width = 'auto'; at.onchange = () => salvar(at.checked);
       const ver = el('button', 'botao sec', 'Ver pedidos'); ver.type = 'button';
       ver.onclick = () => { histContato = { id: u.contato_id, nome: u.nome_cliente }; abrirAba('historico'); };
       const td = (x) => { const t = el('td'); t.append(x); return t; };
       tr.append(el('td', null, (u.nome_cliente || '#' + u.contato_id) + (u.documento ? ` · ${u.documento}` : '')), el('td', null, u.email + (u.nome ? ` (${u.nome})` : '')),
-        td(bo), td(condicaoTxt(u.condicoes)), td(u.ja_entrou ? st('Sim', 'ok') : st('Ainda não', 'alerta')), td(at), td(ver));
+        td(condicaoTxt(u.condicoes)), td(u.ja_entrou ? st('Sim', 'ok') : st('Ainda não', 'alerta')), td(at), td(ver));
       body.append(tr);
     }
-    if (!d.usuarios.length) { const tr = el('tr'); const t = el('td', 'vazio', 'Nenhum acesso cadastrado ainda.'); t.colSpan = 7; tr.append(t); body.append(tr); }
+    if (!d.usuarios.length) { const tr = el('tr'); const t = el('td', 'vazio', 'Nenhum acesso cadastrado ainda.'); t.colSpan = 6; tr.append(t); body.append(tr); }
     tu.append(body);
 
     cab(tp, [['Pedido'], ['Data'], ['Loja'], ['Total', true], ['Pagamento'], ['Situação', false, 'situacao_portal'], ['Nº Bling'], ['Erro'], ['']]);
