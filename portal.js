@@ -21,7 +21,7 @@
     bling: ['Todos os pedidos e notas fiscais', 'Todos os pedidos de venda da sua loja no sistema da Bëlvor (Bling), inclusive os feitos fora do portal, com a nota fiscal quando já emitida. Atualiza 3 vezes por dia.'],
     plano_admin: ['Plano de pagamento', 'Pix: QR na hora, pedido vai pro Bling quando pago. Boleto N dias: boleto Vindi com vencimento hoje + N, pedido vai pro Bling na hora. Cartão: cobra o cartão salvo na Vindi à vista; no 1º pedido a loja cadastra o cartão pela página de pagamento da Vindi.'],
     admin_pedidos: ['Pedidos do portal', 'Últimos 100 pedidos fechados no portal. "Reconsultar" busca de novo a cobrança na Vindi; "Mandar pro Bling" tenta criar o pedido de venda quando ficou na fila ou deu erro.'],
-    clientes_pdv: ['Lojas que já compram', 'Clientes com pedido de venda na loja PDV do Bling (pedidos ativos). Receita = soma do total desses pedidos. Clique em "Liberar" para preencher o cadastro de acesso.'],
+    clientes_pdv: ['Lojas que já compram', 'Clientes com pedido de venda no setor PDV, com a mesma regra da base B2B do painel: sem pedidos cancelados, reenvios e bonificações. Receita = soma do total desses pedidos. Clique em "Liberar" para preencher o cadastro de acesso.'],
     situacao_portal: ['Situação', 'Aguardando pagamento: cobrança gerada, ainda não paga. Pago: pagamento confirmado, entrando no Bling. No Bling: pedido de venda criado (para boleto, isso acontece antes do pagamento). Recusado: o cartão não passou. Erro: algo falhou; a Bëlvor vê e resolve.'],
   };
   const pop = $('#pop');
