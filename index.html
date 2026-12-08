@@ -6,7 +6,7 @@
 <title>Portal PDV · Bëlvor</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="brand-fonts.css">
-<link rel="stylesheet" href="portal.css?v=8">
+<link rel="stylesheet" href="portal.css?v=9">
 </head>
 <body>
 <header class="topo">
@@ -79,7 +79,14 @@
 
   <!-- PEDIDO -->
   <div class="aba" id="aba-pedido">
-    <div id="sem-pdv-aviso" class="aviso" hidden>Você entrou como administrador e não está ligado a uma loja: dá para ver o catálogo, mas não fazer pedidos. Para testar como PDV, cadastre seu e-mail numa loja na aba Administração.</div>
+    <div id="comprar-para" class="cartao" hidden>
+      <h2 style="margin-top:0">Para qual loja é o pedido? <button type="button" class="info" data-info="comprar_para">ⓘ</button></h2>
+      <label class="largo" style="margin:0">
+        <input type="text" id="cp-busca" placeholder="Nome ou CNPJ do cliente no Bling (mín. 3 letras)" autocomplete="off">
+        <div class="sugestoes" id="cp-sugestoes"></div>
+      </label>
+      <p class="nota" id="cp-escolhida" style="margin:10px 0 0"></p>
+    </div>
     <div class="grade-pedido">
       <div>
         <div class="master cartao">
@@ -161,6 +168,6 @@
 <div id="pop" class="pop" hidden role="tooltip"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="portal.js?v=8"></script>
+<script src="portal.js?v=9"></script>
 </body>
 </html>

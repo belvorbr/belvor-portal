@@ -1,6 +1,7 @@
 // Portal B2B — pedidos dos PDVs, seguindo a política comercial B2B.
 // Ações (POST JSON):
-//   { acao: "criar", itens: [{produto_id, quantidade}], caixas_master, pagamento: "pix"|"cartao"|"boleto", parcelas?, observacao? }
+//   { acao: "criar", itens: [{produto_id, quantidade}], caixas_master, pagamento: "pix"|"cartao"|"boleto", parcelas?, observacao?, contato_id? }
+//       (contato_id só para admin: pedido em nome daquela loja do Bling)
 //   { acao: "atualizar", pedido_id }   → dono do pedido ou admin: reconsulta a Vindi
 //   { acao: "reenviar", pedido_id }    → admin: tenta mandar pro Bling de novo
 //   { acao: "cancelar", pedido_id, motivo? } → admin: cancela fatura(s) Vindi e pedido no Bling
@@ -26,9 +27,24 @@ async function quemChama(req: Request) {
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
-async function criar(email: string, corpo: any) {
+// De quem é a compra: admin escolhe a loja (contato_id do Bling); conta de loja compra para a própria loja
+async function compradorDe(email: string, ehAdmin: boolean, corpo: any) {
+  const contato = Number(corpo?.contato_id) || null;
+  if (ehAdmin && contato) {
+    const { data: c } = await sb.from("contatos").select("id, nome").eq("id", contato).maybeSingle();
+    if (!c) return null;
+    // reaproveita o cadastro Vindi da loja, se ela já tiver acesso ao portal
+    const { data: dono } = await sb.from("portal_usuarios").select("*").eq("contato_id", contato).eq("ativo", true)
+      .order("criado_em").limit(1).maybeSingle();
+    return { email: dono?.email ?? email, contato_id: contato, nome: c.nome, vindi_customer_id: dono?.vindi_customer_id ?? null, feito_por: email };
+  }
   const { data: u } = await sb.from("portal_usuarios").select("*").eq("email", email).eq("ativo", true).maybeSingle();
-  if (!u) return json({ erro: "Seu acesso ao portal não está liberado." }, 403);
+  return u ? { ...u, feito_por: null } : null;
+}
+
+async function criar(email: string, ehAdmin: boolean, corpo: any) {
+  const u = await compradorDe(email, ehAdmin, corpo);
+  if (!u) return json({ erro: ehAdmin ? "Escolha a loja (cliente do Bling) para quem é o pedido." : "Seu acesso ao portal não está liberado." }, 403);
   const { data: cond } = await sb.rpc("portal_condicoes", { p_contato: u.contato_id });
 
   const pedidos = new Map<number, number>();
@@ -80,7 +96,7 @@ async function criar(email: string, corpo: any) {
   const total = r2(subtotal - desconto);
 
   const { data: ped, error } = await sb.from("portal_pedidos").insert({
-    email, contato_id: u.contato_id, plano: pagamento, parcelas, total, subtotal, desconto,
+    email: u.email, feito_por: u.feito_por, contato_id: u.contato_id, plano: pagamento, parcelas, total, subtotal, desconto,
     caixas_master: caixas, preco_unidade: un, frete: freteCIF(cond?.uf ?? null, caixas) ? "CIF" : "FOB",
     observacao: String(corpo?.observacao ?? "").slice(0, 500) || null,
   }).select().single();
@@ -164,7 +180,7 @@ Deno.serve(async (req) => {
 
     if (acao === "criar") {
       if (!quem.email) return json({ erro: "só PDV logado" }, 403);
-      return await criar(quem.email, corpo);
+      return await criar(quem.email, quem.admin, corpo);
     }
     if (acao === "fila") {
       if (!quem.admin) return json({ erro: "sem permissão" }, 403);

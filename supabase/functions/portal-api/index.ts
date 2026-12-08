@@ -1,7 +1,8 @@
 // Portal B2B — leitura de dados e administração.
 // O site faz login no projeto portal-b2b; esta função confere o token lá e responde com os dados
 // deste projeto (pedidos, NFs, catálogo) pela função SQL portal_api, que só a chave de serviço executa.
-// POST { acao: "eu" | "catalogo" | "historico" | "admin_dados" | "admin_buscar" | "admin_salvar", args?: {...} }
+// POST { acao: "eu" | "catalogo" | "historico" | "admin_dados" | "admin_buscar" | "admin_salvar" | "loja", args?: {...} }
+// "loja" (admin): condições de compra de um cliente do Bling, para pedido em nome da loja
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 // login do portal: projeto separado do painel. Chave pública daquele projeto (só pergunta "de quem é o token?")
@@ -14,7 +15,7 @@ const CORS = {
 };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-const ACOES = new Set(["eu", "catalogo", "historico", "admin_dados", "admin_buscar", "admin_salvar"]);
+const ACOES = new Set(["eu", "catalogo", "historico", "admin_dados", "admin_buscar", "admin_salvar", "loja"]);
 
 async function emailDoPortal(token: string): Promise<string | null> {
   if (!token) return null;
@@ -33,7 +34,9 @@ Deno.serve(async (req) => {
   const corpo = await req.json().catch(() => ({}));
   const acao = String(corpo?.acao ?? "");
   if (!ACOES.has(acao)) return json({ erro: "ação desconhecida" }, 400);
-  const { data, error } = await sb.rpc("portal_api", { p_email: email, p_acao: acao, p_args: corpo?.args ?? {} });
+  const { data, error } = acao === "loja"
+    ? await sb.rpc("portal_api_loja", { p_email: email, p_contato: Number(corpo?.args?.contato_id) || 0 })
+    : await sb.rpc("portal_api", { p_email: email, p_acao: acao, p_args: corpo?.args ?? {} });
   if (error) {
     const status = error.code === "42501" ? 403 : error.code === "28000" ? 401 : 400;
     return json({ erro: error.message }, status);

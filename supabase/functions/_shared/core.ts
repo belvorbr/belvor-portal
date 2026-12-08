@@ -411,7 +411,7 @@ export async function enviarBling(sb: SupabaseClient, pedidoId: number) {
       observacoes: p.observacao ?? "",
       observacoesInternas: `Portal B2B pedido #${p.id} · ${nCx} caixa(s) master` +
         `${p.preco_unidade ? ` a R$ ${Number(p.preco_unidade).toFixed(2)}/un` : ""} · ${nomePlano(p)}${desc}` +
-        `${p.frete ? ` · frete ${p.frete}` : ""}${fatura} · ${p.email}`,
+        `${p.frete ? ` · frete ${p.frete}` : ""}${fatura} · ${p.email}${p.feito_por ? ` · feito por ${p.feito_por}` : ""}`,
     };
     const criado = await bling(token, "POST", "/pedidos/vendas", corpo);
     const idBling = criado?.data?.id;

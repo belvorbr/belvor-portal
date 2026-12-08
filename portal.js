@@ -53,6 +53,7 @@
     total: ['Total do pedido', 'Subtotal = caixas master × 48 unidades × preço por unidade da faixa. No Pix antecipado sai 3% de desconto sobre a mercadoria. Frete não incluído: veja a nota de frete abaixo do total.'],
     master: ['Caixa master', 'A Bëlvor vende para lojas só em caixa master: 4 displays de 12 unidades (48 unidades). Pedido mínimo: 1 caixa. Escolha quantas caixas quer e depois monte os sabores.'],
     montar: ['Montar as caixas', 'Distribua os displays entre os sabores até completar 4 por caixa master. Os sabores não se misturam dentro do mesmo display. No primeiro pedido cada caixa vai com 1 display de cada sabor.'],
+    comprar_para: ['Pedido em nome de uma loja', 'Para administradores: escolha o cliente do Bling e monte o pedido como se fosse a loja. Valem as condições dela (faixa de preço, 1º pedido com caixa mista, boleto bloqueado se houver boleto vencido). A cobrança sai no nome da loja e o pedido entra no Bling com "feito por" e o seu e-mail.'],
     plano: ['Forma de pagamento', 'Pix antecipado: 3% de desconto; o pedido segue quando o Pix cai. Cartão de crédito: em 1x ou 2x, pela página segura de pagamento. Boleto: a partir de 1 caixa master, inclusive no 1º pedido; o número de boletos depende do valor (até R$ 1.000: 1 boleto em 7 dias; até R$ 3.000: 3 boletos, 7/14/21 dias; até R$ 6.000: 4; até R$ 9.000: 5; acima: 6, sempre de 7 em 7 dias). Com boleto vencido em aberto, o boleto fica bloqueado até a quitação.'],
     frete: ['Frete', 'Frete pago pela Bëlvor (CIF) a partir de 2 caixas master para SP e PR e de 4 caixas para os demais estados e DF. Abaixo disso o frete é por conta da loja (FOB): a Bëlvor informa o valor ou a loja indica a transportadora.'],
     portal: ['Pedidos feitos no portal', 'Cada pedido que você fechou aqui, com a forma de pagamento, a situação e o número do pedido no nosso sistema quando ele já foi registrado.'],
@@ -125,6 +126,9 @@
   const nomePag = (p) => (NOME_PAG[p.plano] || p.plano) + (Number(p.parcelas) > 1 ? ` em ${p.parcelas}x` : '');
   const ehBoleto = (pl) => String(pl || '').startsWith('boleto');
   let eu = null, cond = {}, catalogo = [], qtd = {}, caixas = 1, pagamento = 'pix', parcCartao = 1;
+  // admin compra em nome de uma loja escolhida (cliente do Bling); conta de loja compra para a própria loja
+  let lojaAdmin = null;
+  const podeComprar = () => !!(eu && (eu.pdv || lojaAdmin));
   const escolhidos = () => Object.values(qtd).reduce((s, q) => s + (q || 0), 0);
   const alvo = () => caixas * DISPLAYS_POR_MASTER;
   const primeiro = () => !!cond.primeiro_pedido;
@@ -142,12 +146,50 @@
     $('#quem').hidden = false;
     $('#quem-nome').textContent = eu.pdv ? eu.pdv.nome : eu.email + ' · admin';
     document.querySelector('[data-aba="admin"]').hidden = !eu.admin;
-    $('#sem-pdv-aviso').hidden = !!eu.pdv;
+    $('#comprar-para').hidden = !(eu.admin && !eu.pdv);
     $('#primeiro-aviso').hidden = !primeiro();
     $('#sugestao').hidden = primeiro();
     mostra('app');
     carregarCatalogo();
-    if (!eu.pdv && eu.admin) abrirAba('admin');
+    if (!eu.pdv && eu.admin) $('#cp-escolhida').textContent = 'Escolha a loja para liberar o pedido. Preço, pagamento e regra do 1º pedido seguem as condições dela.';
+  }
+
+  function aplicarCond(c) {
+    cond = c || {};
+    $('#primeiro-aviso').hidden = !primeiro();
+    $('#sugestao').hidden = primeiro();
+  }
+
+  // admin: escolher a loja (cliente do Bling) para quem é o pedido
+  let cpT = null;
+  $('#cp-busca').addEventListener('input', () => {
+    clearTimeout(cpT);
+    cpT = setTimeout(async () => {
+      const q = $('#cp-busca').value.trim(); const box = $('#cp-sugestoes'); box.innerHTML = '';
+      if (q.length < 3) return;
+      const r = await api('admin_buscar', { q });
+      for (const c of r.data || []) {
+        const b = el('button'); b.type = 'button';
+        b.append(c.nome + ' ', el('small', null, [c.documento, [c.municipio, c.uf].filter(Boolean).join('/')].filter(Boolean).join(' · ')));
+        b.onclick = () => escolherLoja(c.contato_id);
+        box.append(b);
+      }
+      if (!(r.data || []).length) box.append(el('button', null, 'Nenhum cliente encontrado no Bling'));
+    }, 250);
+  });
+  async function escolherLoja(id) {
+    $('#cp-sugestoes').innerHTML = '';
+    const r = await api('loja', { contato_id: id });
+    if (r.error) { $('#cp-escolhida').textContent = traduz(r.error); return; }
+    lojaAdmin = r.data;
+    $('#cp-busca').value = lojaAdmin.nome;
+    const c = lojaAdmin.condicoes || {};
+    const partes = [c.uf ? `UF ${c.uf}` : null, c.primeiro_pedido ? '1º pedido (caixa mista)' : 'reposição',
+      c.boleto_ok ? 'boleto liberado' : 'boleto bloqueado: boleto vencido em aberto'].filter(Boolean);
+    $('#cp-escolhida').textContent = `Pedido para ${lojaAdmin.nome}${lojaAdmin.documento ? ` · ${lojaAdmin.documento}` : ''} — ${partes.join(' · ')}. Fica registrado como feito por você.`;
+    aplicarCond(c);
+    qtd = {}; caixas = 1; $('#master-n').value = 1; pagamento = 'pix';
+    carregarCatalogo();
   }
 
   /* ---------- abas ---------- */
@@ -308,7 +350,7 @@
       ? `Frete por conta da Bëlvor (CIF)${cond.uf ? ` para ${cond.uf}` : ''}. `
       : `Frete por conta da loja (FOB): o frete grátis${cond.uf ? ` para ${cond.uf}` : ''} começa em ${min} caixas master. `, info('frete'));
 
-    $('#finalizar').disabled = n !== alvo() || !eu || !eu.pdv;
+    $('#finalizar').disabled = n !== alvo() || !podeComprar();
   }
 
   function mudaCaixas(v) {
@@ -343,14 +385,15 @@
     const itens = Object.entries(qtd).filter(([, q]) => q > 0).map(([produto_id, quantidade]) => ({ produto_id: Number(produto_id), quantidade }));
     const c = calcular();
     const pagTxt = pagamento === 'pix' ? 'Pix antecipado (-3%)' : pagamento === 'cartao' ? `cartão em ${parcCartao}x` : `boleto em ${parcelasBoleto(c.total)}x`;
-    if (!confirm(`Confirmar pedido de ${caixas} caixa(s) master — ${brl(c.total)} (${pagTxt})?`)) return;
+    if (!confirm(`Confirmar pedido${lojaAdmin ? ` para ${lojaAdmin.nome}` : ''} de ${caixas} caixa(s) master — ${brl(c.total)} (${pagTxt})?`)) return;
     $('#finalizar').disabled = true; msg('#pedido-msg', 'Enviando pedido…');
-    const r = await chamar({ acao: 'criar', itens, caixas_master: caixas, pagamento, parcelas: pagamento === 'cartao' ? parcCartao : undefined, observacao: $('#obs').value });
+    const r = await chamar({ acao: 'criar', itens, caixas_master: caixas, pagamento, parcelas: pagamento === 'cartao' ? parcCartao : undefined, observacao: $('#obs').value, contato_id: lojaAdmin ? lojaAdmin.contato_id : undefined });
     if (r.erro && !r.pedido) { msg('#pedido-msg', r.erro, 'erro'); desenharCarrinho(); return; }
     msg('#pedido-msg', '');
     qtd = {}; caixas = 1; $('#master-n').value = 1; $('#obs').value = '';
     // depois do 1º pedido a montagem das caixas fica livre
-    const e = await api('eu'); if (!e.error) { eu = e.data; cond = (eu.pdv && eu.pdv.condicoes) || {}; $('#primeiro-aviso').hidden = !primeiro(); $('#sugestao').hidden = primeiro(); }
+    if (lojaAdmin) { const l = await api('loja', { contato_id: lojaAdmin.contato_id }); if (!l.error) aplicarCond(l.data.condicoes); }
+    else { const e = await api('eu'); if (!e.error) { eu = e.data; aplicarCond((eu.pdv && eu.pdv.condicoes) || {}); } }
     carregarCatalogo();
     mostrarResultado(r.pedido, r.erro);
   });
