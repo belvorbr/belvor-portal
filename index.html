@@ -6,7 +6,7 @@
 <title>Portal PDV · Bëlvor</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="brand-fonts.css">
-<link rel="stylesheet" href="portal.css?v=11">
+<link rel="stylesheet" href="portal.css?v=12">
 </head>
 <body>
 <header class="topo">
@@ -74,6 +74,7 @@
   <nav class="abas" id="abas">
     <button type="button" data-aba="pedido" class="ativa">Fazer pedido</button>
     <button type="button" data-aba="historico">Meus pedidos</button>
+    <button type="button" data-aba="orcamento" hidden>Orçamento</button>
     <button type="button" data-aba="admin" hidden>Administração</button>
   </nav>
 
@@ -117,6 +118,15 @@
         <div class="pagamentos" id="pagamentos"></div>
         <div class="resumo" id="resumo"></div>
         <div class="total"><span>Total <button type="button" class="info" data-info="total">ⓘ</button></span><strong id="carrinho-total">R$ 0,00</strong></div>
+        <h3 class="nota" style="margin:16px 0 0">Envio <button type="button" class="info" data-info="envio">ⓘ</button></h3>
+        <div class="pagamentos" id="envios"></div>
+        <label id="frete-admin" style="margin:10px 0 0" hidden>Frete por conta (só admin, para frete negociado)
+          <select id="frete-sel">
+            <option value="">Pela política comercial</option>
+            <option value="CIF">Bëlvor paga (CIF)</option>
+            <option value="FOB">Loja paga (FOB)</option>
+          </select>
+        </label>
         <p class="nota" id="frete-nota"></p>
         <label class="obs">Observação para a Bëlvor (opcional)<textarea id="obs" rows="2" maxlength="500" placeholder="Ex.: entregar após as 14h"></textarea></label>
         <button type="button" class="botao" id="finalizar" disabled>Finalizar pedido</button>
@@ -133,6 +143,70 @@
     <div class="tw"><table class="tabela" id="tab-portal"></table></div>
     <h2>Todos os pedidos e notas fiscais <button type="button" class="info" data-info="bling">ⓘ</button></h2>
     <div class="tw"><table class="tabela" id="tab-bling"></table></div>
+  </div>
+
+  <!-- ORÇAMENTO (admin): simulação do pedido para mostrar no ponto de venda e exportar em PDF -->
+  <div class="aba" id="aba-orcamento" hidden>
+    <div class="grade-pedido">
+      <div>
+        <div class="cartao">
+          <h2 style="margin-top:0">Orçamento para o ponto de venda <button type="button" class="info" data-info="orcamento">ⓘ</button></h2>
+          <p class="nota">Simule o pedido e gere um PDF para mostrar ou mandar ao PDV. Nada é gravado no Bling.</p>
+          <label class="largo">Cliente do Bling (opcional)
+            <input type="text" id="orc-busca" placeholder="Nome ou CNPJ (mín. 3 letras)" autocomplete="off">
+            <div class="sugestoes" id="orc-sugestoes"></div>
+          </label>
+          <div class="linha-form orc-linha">
+            <label>Nome do ponto de venda<input type="text" id="orc-nome" placeholder="Ex.: Empório do Centro"></label>
+            <label>UF<select id="orc-uf"></select></label>
+            <label>Validade (dias)<input type="number" id="orc-validade" min="1" max="60" value="7"></label>
+          </div>
+          <p class="nota" id="orc-cliente-info"></p>
+        </div>
+
+        <div class="cartao" style="margin-top:14px">
+          <h2 style="margin-top:0">Caixas e sabores</h2>
+          <div class="qtd master-qtd">
+            <button type="button" id="orc-menos" aria-label="Menos caixas master">−</button>
+            <input type="number" id="orc-caixas" min="1" max="50" value="1" aria-label="Caixas master">
+            <button type="button" id="orc-mais" aria-label="Mais caixas master">+</button>
+            <span class="nota" id="orc-caixa-preco"></span>
+          </div>
+          <div class="faixas" id="orc-faixas"></div>
+          <p class="nota" style="margin:12px 0 6px"><span id="orc-contador" class="contador"></span> · <button type="button" class="link" id="orc-misto">1 de cada sabor por caixa</button></p>
+          <div class="orc-sabores" id="orc-sabores"></div>
+        </div>
+
+        <div class="cartao" style="margin-top:14px">
+          <h2 style="margin-top:0">Envio e frete</h2>
+          <div class="pagamentos" id="orc-envios"></div>
+          <label style="margin:10px 0 0">Frete por conta
+            <select id="orc-frete">
+              <option value="">Pela política comercial</option>
+              <option value="CIF">Bëlvor paga (CIF), negociado</option>
+              <option value="FOB">Loja paga (FOB)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="cartao" style="margin-top:14px">
+          <h2 style="margin-top:0">Revenda <button type="button" class="info" data-info="revenda">ⓘ</button></h2>
+          <label>Preço de venda ao consumidor (R$ 15,90 a R$ 19,90, conforme o ponto e o público)
+            <input type="range" id="orc-pv" min="15.9" max="19.9" step="0.1" value="16.9">
+          </label>
+          <p class="nota" id="orc-pv-txt"></p>
+          <label class="obs">Observações no orçamento (opcional)<textarea id="orc-obs" rows="2" maxlength="600"></textarea></label>
+        </div>
+      </div>
+
+      <aside class="carrinho cartao">
+        <h2>Resumo</h2>
+        <div id="orc-resumo"></div>
+        <button type="button" class="botao" id="orc-pdf" style="margin-top:14px">Gerar PDF</button>
+        <p class="nota">Abre a janela de impressão: escolha <strong>Salvar como PDF</strong>.</p>
+        <p class="msg" id="orc-msg" role="status"></p>
+      </aside>
+    </div>
   </div>
 
   <!-- ADMIN -->
@@ -169,8 +243,10 @@
 </main>
 
 <div id="pop" class="pop" hidden role="tooltip"></div>
+<!-- documento do orçamento: só aparece na impressão / PDF -->
+<div id="impressao" aria-hidden="true"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="portal.js?v=11"></script>
+<script src="portal.js?v=12"></script>
 </body>
 </html>

@@ -1,14 +1,15 @@
 // Portal B2B — pedidos dos PDVs, seguindo a política comercial B2B.
 // Ações (POST JSON):
-//   { acao: "criar", itens: [{produto_id, quantidade}], caixas_master, pagamento: "pix"|"cartao"|"boleto", parcelas?, observacao?, contato_id? }
-//       (contato_id só para admin: pedido em nome daquela loja do Bling)
+//   { acao: "criar", itens: [{produto_id, quantidade}], caixas_master, pagamento: "pix"|"cartao"|"boleto", parcelas?,
+//     envio?: "mandae_economico"|"mandae_rapido"|"coleta", observacao?, contato_id?, frete?: "CIF"|"FOB" }
+//       (contato_id e frete só para admin: pedido em nome daquela loja do Bling; frete negociado)
 //   { acao: "atualizar", pedido_id }   → dono do pedido ou admin: reconsulta a Vindi
 //   { acao: "reenviar", pedido_id }    → admin: tenta mandar pro Bling de novo
 //   { acao: "cancelar", pedido_id, motivo? } → admin: cancela fatura(s) Vindi e pedido no Bling
 //   { acao: "fila" }                   → serviço (belvor-sync) ou admin
 import {
   aplicarFatura, admin, CARTAO_MAX_PARCELAS, cancelarFatura, cancelarPedidoBling, CORS, criarFatura, DISPLAYS_POR_MASTER,
-  ehBoleto, emailDoPortal, enviarBling, freteCIF, json, parcelasBoleto, PIX_DESCONTO, precoUnidade, tokenDe,
+  ehBoleto, emailDoPortal, enviarBling, ENVIOS, freteCIF, json, parcelasBoleto, PIX_DESCONTO, precoUnidade, tokenDe,
   vindiConfigurada, vindiFatura,
 } from "../_shared/core.ts";
 
@@ -95,9 +96,15 @@ async function criar(email: string, ehAdmin: boolean, corpo: any) {
   } else return json({ erro: "Escolha a forma de pagamento." }, 400);
   const total = r2(subtotal - desconto);
 
+  // envio: Mandaê Econômico (padrão), Mandaê Rápido ou coleta pela transportadora da loja
+  const envio = ENVIOS[String(corpo?.envio ?? "")] ? String(corpo.envio) : "mandae_economico";
+  // frete por conta: pela política (mínimo de caixas por UF); coleta é sempre da loja; admin pode mudar (negociação)
+  let cif = envio !== "coleta" && freteCIF(cond?.uf ?? null, caixas);
+  if (ehAdmin && (corpo?.frete === "CIF" || corpo?.frete === "FOB")) cif = corpo.frete === "CIF";
+
   const { data: ped, error } = await sb.from("portal_pedidos").insert({
     email: u.email, feito_por: u.feito_por, contato_id: u.contato_id, plano: pagamento, parcelas, total, subtotal, desconto,
-    caixas_master: caixas, preco_unidade: un, frete: freteCIF(cond?.uf ?? null, caixas) ? "CIF" : "FOB",
+    caixas_master: caixas, preco_unidade: un, envio, frete: cif ? "CIF" : "FOB",
     observacao: String(corpo?.observacao ?? "").slice(0, 500) || null,
   }).select().single();
   if (error) return json({ erro: "Não consegui registrar o pedido: " + error.message }, 500);

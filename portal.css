@@ -124,3 +124,38 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--prata); out
 .parcelas-lista { margin: 8px 0 0; padding: 0; list-style: none; }
 .parcelas-lista li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px dashed #2c2c2c; font-size: 14px; }
 .qtd input:disabled, .qtd button:disabled { opacity: .5; cursor: not-allowed; }
+
+/* orçamento (tela) */
+.orc-linha { grid-template-columns: 2fr 0.8fr 0.8fr; margin-top: 10px; }
+.orc-sabores { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.orc-sabor { display: flex; align-items: center; gap: 10px; border: 1px solid #2a2a2a; border-radius: 10px; padding: 8px 10px; }
+.orc-sabor img { width: 46px; height: 46px; object-fit: contain; background: #000; border-radius: 6px; }
+.orc-sabor span { flex: 1; font-size: 14px; }
+.orc-sabor input { width: 64px; margin: 0; text-align: center; }
+#impressao { display: none; }
+
+/* orçamento (impressão / PDF): só o documento, em preto e branco */
+@media print {
+  @page { size: A4; margin: 14mm 14mm 16mm; }
+  html, body { background: #fff !important; }
+  body > *:not(#impressao) { display: none !important; }
+  #impressao { display: block !important; color: #000; font-family: var(--sans); font-size: 10.5pt; line-height: 1.4; }
+  #impressao * { color: #000; }
+  #impressao .doc-topo { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 1.5pt solid #000; padding-bottom: 8pt; margin-bottom: 12pt; }
+  #impressao .doc-topo img { height: 26pt; filter: invert(1); }
+  #impressao .doc-topo .doc-num { text-align: right; font-size: 9pt; color: #444; }
+  #impressao h1 { font-family: var(--serif); font-weight: 400; font-size: 20pt; margin: 0 0 2pt; }
+  #impressao h2 { font-family: var(--caps); font-weight: 400; font-size: 8.5pt; letter-spacing: .12em; text-transform: uppercase; color: #444; margin: 14pt 0 5pt; border-bottom: .5pt solid #bbb; padding-bottom: 3pt; }
+  #impressao table { width: 100%; border-collapse: collapse; margin: 2pt 0 4pt; }
+  #impressao th, #impressao td { text-align: left; padding: 3.5pt 5pt; border-bottom: .5pt solid #ddd; vertical-align: top; }
+  #impressao th { font-weight: 600; font-size: 8.5pt; color: #444; }
+  #impressao .num { text-align: right; white-space: nowrap; }
+  #impressao .destaque td { font-weight: 700; border-top: 1pt solid #000; }
+  #impressao .marcado td { background: #eee; font-weight: 600; }
+  #impressao .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 14pt; }
+  #impressao .nota { color: #444; font-size: 9pt; }
+  #impressao ul { margin: 2pt 0; padding-left: 14pt; }
+  #impressao li { margin: 1.5pt 0; }
+  #impressao .rodape { margin-top: 16pt; border-top: .5pt solid #bbb; padding-top: 6pt; font-size: 8.5pt; color: #444; display: flex; justify-content: space-between; }
+  #impressao .bloco { break-inside: avoid; }
+}

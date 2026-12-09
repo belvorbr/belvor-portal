@@ -37,6 +37,19 @@ export const freteCIF = (uf: string | null, caixas: number) =>
   caixas >= (["SP", "PR"].includes(String(uf ?? "").toUpperCase()) ? 2 : 4);
 export const ehBoleto = (plano: string) => String(plano ?? "").startsWith("boleto");
 
+// Envio: Mandaê (transportadora no Bling, serviço Econômico ou Rápido) ou coleta pela transportadora da loja
+export const MANDAE_CONTATO_BLING = 18434990363;
+export const ENVIOS: Record<string, { nome: string; servico?: string }> = {
+  mandae_economico: { nome: "Mandaê Econômico", servico: "Econômico" },
+  mandae_rapido: { nome: "Mandaê Rápido", servico: "Rápido" },
+  coleta: { nome: "Coleta no CD pela transportadora da loja" },
+};
+// Como a forma de pagamento aparece na parcela do pedido de venda (mesmo texto dos pedidos do site)
+const METODO_PAGAMENTO: Record<string, string> = {
+  pix: "Pix - Vindi", cartao: "Cartão de Crédito - Vindi", boleto: "Boleto - Vindi",
+  boleto_7: "Boleto - Vindi", boleto_14: "Boleto - Vindi", boleto_30: "Boleto - Vindi",
+};
+
 export function admin(): SupabaseClient {
   return createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
     auth: { persistSession: false },
@@ -387,17 +400,28 @@ export async function enviarBling(sb: SupabaseClient, pedidoId: number) {
     const fatura = p.vindi_bill_id ? ` · Vindi fatura ${p.vindi_bill_id}` : "";
     const nCx = p.caixas_master ?? (itens ?? []).reduce((s: number, i: any) => s + Number(i.quantidade), 0) / DISPLAYS_POR_MASTER;
     const comForma = forma ? { formaPagamento: { id: forma } } : {};
+    const metodo = `Método de pagamento: ${METODO_PAGAMENTO[p.plano] ?? p.plano}`;
     // boleto parcelado: uma parcela por boleto; Pix/cartão: uma parcela com o total
     const parcelas = Array.isArray(p.parcelas_detalhe) && p.parcelas_detalhe.length
       ? p.parcelas_detalhe.map((x: any) => ({
           dataVencimento: x.vencimento, valor: Number(x.valor),
-          observacoes: `Boleto ${x.n}/${p.parcelas_detalhe.length} · Vindi fatura ${x.bill_id}`, ...comForma,
+          observacoes: `${metodo} · boleto ${x.n}/${p.parcelas_detalhe.length} · Vindi fatura ${x.bill_id}`, ...comForma,
         }))
       : [{
           dataVencimento: p.vencimento ?? hojeBR(), valor: Number(p.total),
-          observacoes: `${nomePlano(p)}${p.pago_em ? " · pago" : ""}${fatura}`, ...comForma,
+          observacoes: `${metodo}${Number(p.parcelas) > 1 ? ` em ${p.parcelas}x` : ""}${p.pago_em ? " · pago" : ""}${fatura}`, ...comForma,
         }];
     const desc = Number(p.desconto) > 0 ? ` · desconto Pix R$ ${Number(p.desconto).toFixed(2)}` : "";
+    // transporte: frete por conta (0 = CIF, Bëlvor paga; 1 = FOB, loja paga) e, se Mandaê, transportadora + serviço
+    const envio = ENVIOS[p.envio ?? ""] ?? null;
+    const transporte: any = { fretePorConta: p.frete === "CIF" ? 0 : 1 };
+    if (envio?.servico) {
+      transporte.contato = { id: MANDAE_CONTATO_BLING };
+      transporte.volumes = [{ servico: envio.servico }];
+      transporte.quantidadeVolumes = Number(nCx) || 1;
+    }
+    const resumoVisivel = `Pagamento: ${nomePlano(p)}${desc} · Envio: ${envio?.nome ?? "a combinar"} · ` +
+      `Frete por conta: ${p.frete === "CIF" ? "Bëlvor (CIF)" : "loja (FOB)"}`;
     const corpo: any = {
       contato: { id: p.contato_id },
       data: hojeBR(),
@@ -408,12 +432,11 @@ export async function enviarBling(sb: SupabaseClient, pedidoId: number) {
       })),
       ...(Number(p.desconto) > 0 ? { desconto: { valor: Number(p.desconto), unidade: "REAL" } } : {}),
       parcelas,
-      // fretePorConta: 0 = CIF (remetente paga), 1 = FOB (destinatário paga)
-      ...(p.frete ? { transporte: { fretePorConta: p.frete === "CIF" ? 0 : 1 } } : {}),
-      observacoes: p.observacao ?? "",
+      transporte,
+      observacoes: [resumoVisivel, p.observacao ?? ""].filter(Boolean).join("\n"),
       observacoesInternas: `Portal B2B pedido #${p.id} · ${nCx} caixa(s) master` +
         `${p.preco_unidade ? ` a R$ ${Number(p.preco_unidade).toFixed(2)}/un` : ""} · ${nomePlano(p)}${desc}` +
-        `${p.frete ? ` · frete ${p.frete}` : ""}${fatura} · ${p.email}${p.feito_por ? ` · feito por ${p.feito_por}` : ""}`,
+        ` · ${envio?.nome ?? "envio a combinar"} · frete ${p.frete ?? "?"}${fatura} · ${p.email}${p.feito_por ? ` · feito por ${p.feito_por}` : ""}`,
     };
     const criado = await bling(token, "POST", "/pedidos/vendas", corpo);
     const idBling = criado?.data?.id;
