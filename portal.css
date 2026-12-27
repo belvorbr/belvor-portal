@@ -159,3 +159,6 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--prata); out
   #impressao .rodape { margin-top: 16pt; border-top: .5pt solid #bbb; padding-top: 6pt; font-size: 8.5pt; color: #444; display: flex; justify-content: space-between; }
   #impressao .bloco { break-inside: avoid; }
 }
+
+/* aviso de pedidos com problema (admin) */
+.problemas { margin: 8px 0 12px; padding-left: 18px; line-height: 1.5; }

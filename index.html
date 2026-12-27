@@ -6,7 +6,7 @@
 <title>Portal PDV · Bëlvor</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="brand-fonts.css">
-<link rel="stylesheet" href="portal.css?v=12">
+<link rel="stylesheet" href="portal.css?v=13">
 </head>
 <body>
 <header class="topo">
@@ -77,6 +77,8 @@
     <button type="button" data-aba="orcamento" hidden>Orçamento</button>
     <button type="button" data-aba="admin" hidden>Administração</button>
   </nav>
+
+  <div id="admin-problemas" class="aviso" style="margin-top:14px" hidden></div>
 
   <!-- PEDIDO -->
   <div class="aba" id="aba-pedido">
@@ -247,6 +249,6 @@
 <div id="impressao" aria-hidden="true"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="portal.js?v=12"></script>
+<script src="portal.js?v=13"></script>
 </body>
 </html>

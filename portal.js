@@ -89,6 +89,7 @@
     contas: ['Contas criadas no portal', 'Todas as pessoas que já criaram login no portal (e-mail e senha próprios, separados do painel). Criada em = dia do cadastro; e-mail confirmado = clicou no link de confirmação; último login = última vez que entrou.'],
     contas_acesso: ['O que a conta pode fazer', 'Admin: e-mail com perfil admin ou comercial no painel; vê tudo e compra em nome de qualquer loja. Loja: e-mail ligado a um cliente do Bling em "Acessos cadastrados"; compra para essa loja. Sem acesso: criou login mas não está ligado a nenhuma loja; use "Ligar a uma loja".'],
     condicao_admin: ['Condição de compra hoje', '1º pedido: ainda não tem pedido de venda (fora bonificações) nem pedido pago no portal, então a caixa vai mista (1 display de cada sabor); o pagamento é livre. Vencido: boleto em aberto com vencimento passado no contas a receber do Bling (sincronizado 3 vezes por dia); boleto bloqueado até quitar. Boleto ok: pode pagar em boleto, com o número de parcelas pelo valor do pedido.'],
+    problemas: ['Pedidos que precisam de atenção', 'Entram aqui: cobrança que falhou, cartão recusado e pedido pago ou com boleto gerado que continua fora do Bling 1h30 depois. Pix e cartão esperando a loja pagar não contam. O pedido sai do aviso quando entra no Bling ou é cancelado. Considera os últimos 100 pedidos.'],
     admin_pedidos: ['Pedidos do portal', 'Últimos 100 pedidos fechados no portal. "Reconsultar" busca de novo a cobrança na Vindi; "Mandar pro Bling" tenta criar o pedido de venda quando ficou na fila ou deu erro; "Cancelar" cancela a(s) fatura(s) na Vindi (se ainda não pagas) e o pedido de venda no Bling.'],
     clientes_pdv: ['Lojas que já compram', 'Clientes com pedido de venda no setor PDV, com a mesma regra da base B2B do painel: sem pedidos cancelados, reenvios e bonificações. Receita = soma do total desses pedidos. Clique em "Liberar" para preencher o cadastro de acesso.'],
     situacao_portal: ['Situação', 'Aguardando pagamento: cobrança gerada, ainda não paga. Pago: pagamento confirmado, entrando no Bling. Registrado: pedido de venda criado (no boleto, isso acontece antes do pagamento). Recusado: o cartão não passou. Erro: algo falhou; a Bëlvor vê e resolve.'],
@@ -182,6 +183,7 @@
     $('#primeiro-aviso').hidden = !primeiro();
     $('#sugestao').hidden = primeiro();
     mostra('app');
+    if (eu.admin) checarProblemas();
     carregarCatalogo();
     if (!eu.pdv && eu.admin) $('#cp-escolhida').textContent = 'Escolha a loja para liberar o pedido. Preço, pagamento e regra do 1º pedido seguem as condições dela.';
   }
@@ -596,12 +598,46 @@
     return st('Boleto ok', 'ok');
   }
 
+  /* ---------- aviso para o admin: pedidos que precisam de alguém ---------- */
+  const ESPERA_BLING_MIN = 90; // a fila do Bling roda de hora em hora
+  function problemaDoPedido(p) {
+    const min = (Date.now() - new Date(p.criado_em)) / 60000;
+    if (p.status === 'erro') return p.erro || 'Falhou ao gerar a cobrança.';
+    if (p.status === 'recusado') return 'Cartão recusado: fale com a loja.';
+    if (p.bling_numero || ['cancelado', 'no_bling'].includes(p.status) || min < ESPERA_BLING_MIN) return null;
+    if (p.status === 'novo') return p.erro || 'Pedido parado sem cobrança.';
+    if (p.status === 'pago') return `Pago e ainda fora do Bling. ${p.erro || ''}`.trim();
+    if (ehBoleto(p.plano)) return `Boleto gerado e pedido ainda fora do Bling. ${p.erro || ''}`.trim();
+    return null; // Pix ou cartão esperando a loja pagar: normal
+  }
+  function mostrarProblemas(pedidos) {
+    const box = $('#admin-problemas'); box.innerHTML = '';
+    const lista = (pedidos || []).map((p) => [p, problemaDoPedido(p)]).filter(([, m]) => m);
+    box.hidden = !lista.length;
+    const aba = document.querySelector('[data-aba="admin"]');
+    aba.textContent = 'Administração' + (lista.length ? ` (${lista.length})` : '');
+    if (!lista.length) return;
+    const tit = el('strong', null, `${lista.length} pedido${lista.length > 1 ? 's precisam' : ' precisa'} de atenção `);
+    box.append(tit, info('problemas'));
+    const ul = el('ul', 'problemas');
+    for (const [p, m] of lista.slice(0, 5)) ul.append(el('li', null, `#${p.id} · ${p.cliente || p.email} · ${brl(p.total)} · ${data(p.criado_em)}: ${m}`));
+    if (lista.length > 5) ul.append(el('li', null, `e mais ${lista.length - 5}`));
+    const b = el('button', 'botao sec', 'Ver em Administração'); b.type = 'button';
+    b.onclick = () => { abrirAba('admin'); $('#tab-admin-pedidos').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+    box.append(ul, b);
+  }
+  async function checarProblemas() {
+    const r = await api('admin_dados');
+    if (!r.error) mostrarProblemas(r.data.pedidos);
+  }
+
   async function carregarAdmin() {
     const r = await api('admin_dados');
     const tu = $('#tab-usuarios'), tp = $('#tab-admin-pedidos'), tc = $('#tab-clientes');
     tu.innerHTML = ''; tp.innerHTML = ''; tc.innerHTML = '';
     if (r.error) { tu.append(el('caption', 'msg erro', traduz(r.error))); return; }
     const d = r.data;
+    mostrarProblemas(d.pedidos);
 
     // contas de login criadas no portal (todas), com o que cada uma pode fazer
     const tco = $('#tab-contas'); tco.innerHTML = '';
