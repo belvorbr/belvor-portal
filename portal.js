@@ -38,12 +38,9 @@
 
   /* ---------- Política Comercial B2B (o servidor aplica a mesma regra) ---------- */
   const DISPLAYS_POR_MASTER = 4;
-  const FAIXAS = [{ min: 1, max: 3, un: 9.90 }, { min: 4, max: 6, un: 9.60 }, { min: 7, max: 9, un: 9.00 }, { min: 10, max: null, un: 8.70 }];
-  const faixaDe = (c) => [...FAIXAS].reverse().find((f) => c >= f.min) || FAIXAS[0];
-  const PIX_DESCONTO = 0.03;
-  const parcelasBoleto = (t) => t <= 1000 ? 1 : t <= 3000 ? 3 : t <= 6000 ? 4 : t <= 9000 ? 5 : 6;
-  const dividir = (t, n) => { const b = Math.floor((t / n) * 100) / 100; const v = Array(n).fill(b); v[n - 1] = r2(t - b * (n - 1)); return v; };
-  const minCIF = (uf) => (['SP', 'PR'].includes(String(uf || '').toUpperCase()) ? 2 : 4);
+  const P = window.BelvorPolitica; // politica.js: o mesmo arquivo que o servidor usa
+  const { FAIXAS, faixaDe, minCIF } = P;
+  const pctTxt = (v) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
   // Envio: Mandaê (Econômico ou Rápido) ou coleta no CD pela transportadora da loja
   const ENVIOS = {
     mandae_economico: ['Mandaê Econômico', 'Padrão. Envio econômico pela Mandaê, saindo do CD em Barueri/SP.'],
@@ -51,7 +48,7 @@
     coleta: ['Coleta pela transportadora da loja', 'A loja contrata uma distribuidora ou transportadora para buscar no CD (Cadência Logística, Barueri/SP).'],
   };
   // frete por conta: pela política (mínimo de caixas por UF); coleta é da loja; admin pode forçar CIF/FOB
-  const freteEhCIF = (env, cx, uf, forcado) => forcado ? forcado === 'CIF' : (env !== 'coleta' && cx >= minCIF(uf));
+  const freteEhCIF = (env, cx, uf, forcado, cd) => P.freteCIF(env, cx, uf, cd, forcado || null);
   function textoFrete(env, cif, cx, uf, negociado) {
     const ufTxt = uf ? ` para ${uf}` : '';
     if (cif) return `Frete por conta da Bëlvor (CIF)${negociado ? ', negociado' : ufTxt}. Combine a entrega com o comercial da Bëlvor.`;
@@ -75,11 +72,20 @@
     preco_display: ['Preço do display', 'Preço por unidade da sua faixa de volume × 12 unidades. Muda conforme o total de caixas master do pedido; é o valor que entra no pedido de venda do Bling.'],
     preco_unidade: ['Preço por unidade', 'Preço da faixa de volume em que o pedido está. Vale para todas as unidades do pedido, em qualquer combinação de sabores. Preço sugerido ao consumidor: R$ 16,90.'],
     faixas: ['Faixas de preço', '1 a 3 caixas master: R$ 9,90 por unidade (R$ 475,20 a caixa). 4 a 6: R$ 9,60 (R$ 460,80). 7 a 9: R$ 9,00 (R$ 432,00). 10 ou mais: R$ 8,70 (R$ 417,60). Todas as caixas do pedido contam para a faixa.'],
-    total: ['Total do pedido', 'Subtotal = caixas master × 48 unidades × preço por unidade da faixa. No Pix antecipado sai 3% de desconto sobre a mercadoria. Frete não incluído: veja a nota de frete abaixo do total.'],
+    total: ['Total do pedido', 'Subtotal = caixas master × 48 unidades × preço por unidade da faixa. No Pix antecipado sai o desconto sobre a mercadoria (3% pela política). Frete não incluído: veja a nota de frete abaixo do total.'],
     master: ['Caixa master', 'A Bëlvor vende para lojas só em caixa master: 4 displays de 12 unidades (48 unidades). Pedido mínimo: 1 caixa. Escolha quantas caixas quer e depois monte os sabores.'],
     montar: ['Montar as caixas', 'Distribua os displays entre os sabores até completar 4 por caixa master. Os sabores não se misturam dentro do mesmo display. No primeiro pedido cada caixa vai com 1 display de cada sabor.'],
+    cli_compras: ['Compras', 'Soma e quantidade dos pedidos de loja (setor PDV) no Bling, com a mesma regra do painel: sem cancelados, reenvios e bonificações.'],
+    cli_formas: ['Pode pagar com', 'O que vale hoje, juntando o que você liberou e a situação financeira. O boleto some enquanto houver boleto vencido em aberto no Bling, se o bloqueio estiver ligado. O contas a receber é sincronizado algumas vezes por dia.'],
+    cli_especial: ['Condição especial', 'Só aparece o que foge da política comercial: preço, desconto, prazo, parcelas, frete ou pedido mínimo próprios. "Tabela" = tudo pela política.'],
+    cli_acesso: ['Acesso ao portal', 'E-mails que entram no portal por esta loja. Quem cria conta com o mesmo e-mail do cadastro no Bling é ligado sozinho; qualquer outro e-mail vira cadastro pendente ou você libera aqui.'],
+    cli_historico: ['O que os pedidos mostram', 'Tirado dos pedidos de loja no Bling. As liberações iniciais vieram daqui: boleto liberado para quem já pagou em boleto; 1º vencimento de 7 dias, ou o prazo do último boleto quando foi de 10 dias ou mais. Prazo = dias entre o pedido e o vencimento.'],
+    cond_pagamento: ['Pagamento e prazo', 'Marque o que a loja pode usar. Boleto: o 1º vence no prazo que você definir e os demais de 7 em 7 dias. "Pelo valor" segue a política: até R$ 1.000, 1 boleto; até R$ 3.000, 3; até R$ 6.000, 4; até R$ 9.000, 5; acima, 6.'],
+    cond_preco: ['Preço', 'Sem preço fixo, vale a faixa de volume da política (R$ 9,90 a R$ 8,70 por unidade). Com preço fixo, ele vale em qualquer quantidade. O desconto entra por cima dos dois. Os quadros mostram o valor do pedido antes do desconto do Pix.'],
+    cond_pedido: ['Pedido e frete', 'Frete pela política: a Bëlvor paga a partir de 2 caixas para SP e PR e de 4 para os demais. Coleta pela transportadora da loja é sempre por conta dela. No pedido, o admin ainda pode ajustar o frete.'],
+    cad_bling: ['Cliente no Bling', 'Comparo o CNPJ/CPF informado com os clientes do Bling. Se já existe, você liga a conta a ele; se não, o cliente é criado no Bling só quando você aprovar.'],
     comprar_para: ['Pedido em nome de uma loja', 'Para administradores: escolha o cliente do Bling e monte o pedido como se fosse a loja. Valem as condições dela (faixa de preço, 1º pedido com caixa mista, boleto bloqueado se houver boleto vencido). A cobrança sai no nome da loja e o pedido entra no Bling com "feito por" e o seu e-mail.'],
-    plano: ['Forma de pagamento', 'Pix antecipado: 3% de desconto; o pedido segue quando o Pix cai. Cartão de crédito: em 1x ou 2x, pela página segura de pagamento. Boleto: a partir de 1 caixa master, inclusive no 1º pedido; o número de boletos depende do valor (até R$ 1.000: 1 boleto em 7 dias; até R$ 3.000: 3 boletos, 7/14/21 dias; até R$ 6.000: 4; até R$ 9.000: 5; acima: 6, sempre de 7 em 7 dias). Com boleto vencido em aberto, o boleto fica bloqueado até a quitação.'],
+    plano: ['Forma de pagamento', 'As formas, os prazos e os descontos são os liberados para a sua loja. Pix: o pedido segue quando o Pix cai. Cartão: pela página segura de pagamento. Boleto: pela política, o número de boletos depende do valor (até R$ 1.000: 1 boleto em 7 dias; até R$ 3.000: 3 boletos, 7/14/21 dias; até R$ 6.000: 4; até R$ 9.000: 5; acima: 6, sempre de 7 em 7 dias). Com boleto vencido em aberto, o boleto fica bloqueado até a quitação.'],
     frete: ['Frete', 'Pela política comercial, o frete é pago pela Bëlvor (CIF) a partir de 2 caixas master para SP e PR e de 4 caixas para os demais estados e DF. Abaixo disso é por conta da loja (FOB): enviamos pela Mandaê e o comercial informa o valor, ou a loja manda a própria transportadora buscar no CD. Em pedidos CIF a entrega é combinada com o comercial. O admin pode mudar CIF/FOB quando houver negociação.'],
     orcamento: ['Orçamento', 'Simulação do pedido para mostrar ou mandar ao ponto de venda: preço da faixa, formas de pagamento com parcelas, envio e frete, preço conforme o volume, potencial de revenda e condições gerais. O PDF sai pela janela de impressão (Salvar como PDF). Nada é gravado no Bling nem no portal.'],
     revenda: ['Revenda', 'Preço de venda ao consumidor entre R$ 15,90 e R$ 19,90, conforme o ponto e o público. Ganho por unidade = preço de venda − custo da faixa. Margem bruta = ganho ÷ preço de venda. Markup = ganho ÷ custo. Ganho no pedido = ganho por unidade × unidades do pedido. Sem tributos, frete, perdas e despesas.'],
@@ -99,17 +105,18 @@
     const b = ev.target.closest('[data-info]');
     if (!b) { pop.hidden = true; return; }
     const [t, d] = INFO[b.dataset.info] || ['', ''];
-    pop.innerHTML = ''; pop.append(el('b', null, t), document.createTextNode(d));
+    (b.closest('dialog') || document.body).append(pop); pop.innerHTML = ''; pop.append(el('b', null, t), document.createTextNode(d));
     pop.hidden = false;
     const r = b.getBoundingClientRect();
-    pop.style.top = (window.scrollY + r.bottom + 6) + 'px';
-    pop.style.left = Math.max(8, Math.min(window.scrollX + r.left - 10, window.scrollX + document.documentElement.clientWidth - 336)) + 'px';
+    const fixo = !!b.closest('dialog'), sx = fixo ? 0 : scrollX, sy = fixo ? 0 : scrollY;
+    pop.style.top = (sy + r.bottom + 6) + 'px';
+    pop.style.left = Math.max(8, Math.min(sx + r.left - 10, sx + document.documentElement.clientWidth - 336)) + 'px';
   });
   const info = (chave) => { const b = el('button', 'info', 'ⓘ'); b.type = 'button'; b.dataset.info = chave; return b; };
 
   /* ---------- telas e login ---------- */
   const TELAS = ['tela-carregando', 'tela-login', 'tela-cadastro', 'tela-esqueci', 'tela-nova-senha', 'tela-sem-acesso', 'app'];
-  const mostra = (id) => TELAS.forEach((t) => { $('#' + t).hidden = t !== id; });
+  const mostra = (id) => { TELAS.forEach((t) => { $('#' + t).hidden = t !== id; }); $('#porta').hidden = id === 'app'; };
   const msg = (id, texto, tipo) => { const m = $(id); m.textContent = texto; m.className = 'msg ' + (tipo || ''); };
   const AQUI = location.origin + location.pathname;
   const traduz = (e) => {
@@ -153,7 +160,7 @@
   });
 
   /* ---------- estado ---------- */
-  const NOME_PAG = { pix: 'Pix antecipado (-3%)', cartao: 'Cartão de crédito', boleto: 'Boleto', boleto_7: 'Boleto 7 dias', boleto_14: 'Boleto 14 dias', boleto_30: 'Boleto 30 dias' };
+  const NOME_PAG = { pix: 'Pix antecipado', cartao: 'Cartão de crédito', boleto: 'Boleto', boleto_7: 'Boleto 7 dias', boleto_14: 'Boleto 14 dias', boleto_30: 'Boleto 30 dias' };
   const nomePag = (p) => (NOME_PAG[p.plano] || p.plano) + (Number(p.parcelas) > 1 ? ` em ${p.parcelas}x` : '');
   const ehBoleto = (pl) => String(pl || '').startsWith('boleto');
   let eu = null, cond = {}, catalogo = [], qtd = {}, caixas = 1, pagamento = 'pix', parcCartao = 1;
@@ -163,7 +170,7 @@
   const podeComprar = () => !!(eu && (eu.pdv || lojaAdmin));
   const escolhidos = () => Object.values(qtd).reduce((s, q) => s + (q || 0), 0);
   const alvo = () => caixas * DISPLAYS_POR_MASTER;
-  const primeiro = () => !!cond.primeiro_pedido;
+  const primeiro = () => !!cond.mista;
 
   async function iniciar() {
     if (recuperando) return;
@@ -173,17 +180,25 @@
     const r = await api('eu');
     if (r.error) { mostra('tela-login'); msg('#login-msg', traduz(r.error), 'erro'); return; }
     eu = r.data;
-    if (!eu.pdv && !eu.admin) { mostra('tela-sem-acesso'); return; }
+    if (!eu.pdv && !eu.admin) {
+      // e-mail igual ao do Bling liga a loja na hora; senão, abre o cadastro para aprovação
+      const c = await api('cadastro_meu');
+      if (c.error) { mostra('tela-login'); msg('#login-msg', traduz(c.error), 'erro'); return; }
+      if (!c.data.ligado) { telaCadastro(c.data); return; }
+      const r2x = await api('eu'); if (r2x.error || !r2x.data.pdv) { telaCadastro({}); return; }
+      eu = r2x.data;
+    }
     cond = (eu.pdv && eu.pdv.condicoes) || {};
     $('#quem').hidden = false;
     $('#quem-nome').textContent = eu.pdv ? eu.pdv.nome : eu.email + ' · admin';
-    document.querySelector('[data-aba="admin"]').hidden = !eu.admin;
-    document.querySelector('[data-aba="orcamento"]').hidden = !eu.admin;
+    ['admin', 'orcamento', 'clientes', 'cadastros'].forEach((a) => { document.querySelector(`[data-aba="${a}"]`).hidden = !eu.admin; });
+    numerarMenu();
     $('#comprar-para').hidden = !(eu.admin && !eu.pdv);
     $('#primeiro-aviso').hidden = !primeiro();
     $('#sugestao').hidden = primeiro();
     mostra('app');
-    if (eu.admin) checarProblemas();
+    abrirAba('pedido');
+    if (eu.admin) { checarProblemas(); carregarClientes(); }
     carregarCatalogo();
     if (!eu.pdv && eu.admin) $('#cp-escolhida').textContent = 'Escolha a loja para liberar o pedido. Preço, pagamento e regra do 1º pedido seguem as condições dela.';
   }
@@ -227,7 +242,27 @@
   }
 
   /* ---------- abas ---------- */
+  const CAPITULOS = {
+    pedido: ['Reposição', 'Fazer pedido', 'Escolha as caixas, monte os sabores e feche com a condição da sua loja.'],
+    historico: ['Histórico', 'Meus pedidos', 'Pedidos do portal, pedidos registrados e notas fiscais.'],
+    orcamento: ['Comercial', 'Orçamento', 'Simule o pedido no ponto de venda e gere o PDF.'],
+    clientes: ['Condições', 'Clientes', 'Quem compra, como paga, em que prazo e a que preço.'],
+    cadastros: ['Aprovação', 'Cadastros', 'Lojas novas que criaram conta e aguardam a sua liberação.'],
+    admin: ['Operação', 'Administração', 'Pedidos do portal e contas de acesso.'],
+  };
+  const numeroAba = {};
+  function numerarMenu() {
+    [...document.querySelectorAll('#abas button')].filter((b) => !b.hidden).forEach((b, i) => { numeroAba[b.dataset.aba] = String(i + 1).padStart(3, '0'); b.querySelector('i').textContent = numeroAba[b.dataset.aba]; });
+  }
+  const menuAberto = (v) => { $('#app').classList.toggle('menu-aberto', v); $('#menu').setAttribute('aria-expanded', v); };
+  $('#menu').addEventListener('click', () => menuAberto(!$('#app').classList.contains('menu-aberto')));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') menuAberto(false); });
+  document.querySelector('.palco').addEventListener('click', () => menuAberto(false));
   function abrirAba(nome) {
+    menuAberto(false);
+    const [olho, tit, txt] = CAPITULOS[nome];
+    $('#cap-olho').textContent = olho; $('#cap-num').textContent = numeroAba[nome] || ''; $('#cap-tit').textContent = tit; $('#cap-txt').textContent = txt;
+    if (nome === 'clientes' || nome === 'cadastros') carregarClientes();
     document.querySelectorAll('#abas button').forEach((b) => b.classList.toggle('ativa', b.dataset.aba === nome));
     document.querySelectorAll('.aba').forEach((a) => { a.hidden = a.id !== 'aba-' + nome; });
     if (nome === 'historico') carregarHistorico(histContato);
@@ -244,6 +279,8 @@
     document.querySelectorAll('#produtos input[data-produto]').forEach((i) => { i.value = qtd[i.dataset.produto] || 0; });
   }
 
+  // cores dos sabores, do manual da marca: só identificam o sabor
+  const SABOR = { 'DIS-BSC': '#F4831F', 'DIS-BMG': '#602D8F', 'DIS-CBU': '#D8238E', 'DIS-CCP': '#1099D6' };
   async function carregarCatalogo() {
     const r = await api('catalogo');
     const box = $('#produtos'); box.innerHTML = '';
@@ -252,7 +289,7 @@
     const travado = primeiro() && catalogo.length === DISPLAYS_POR_MASTER;
     for (const p of catalogo) {
       const c = el('article', 'produto');
-      const foto = el('div', 'foto');
+      const foto = el('div', 'foto moldura'); c.style.setProperty('--sabor', SABOR[p.codigo] || '#000');
       if (p.imagem_url) { const img = new Image(); img.onload = () => { foto.style.backgroundImage = `url("${p.imagem_url}")`; }; img.onerror = () => { foto.textContent = 'Bëlvor'; }; img.src = p.imagem_url; }
       else foto.textContent = 'Bëlvor';
       const corpo = el('div', 'corpo');
@@ -291,21 +328,20 @@
 
   // valores do pedido conforme caixas, sabores e forma de pagamento escolhida
   function calcular() {
-    const f = faixaDe(caixas);
-    const linhas = catalogo.map((p) => ({ p, q: qtd[p.produto_id] || 0, preco: r2(f.un * (p.unidades || 12)) })).filter((l) => l.q > 0);
-    const subtotal = r2(linhas.reduce((s, l) => s + l.q * l.preco, 0));
-    const cheio = r2(caixas * DISPLAYS_POR_MASTER * f.un * 12);
-    const desconto = pagamento === 'pix' ? r2(cheio * PIX_DESCONTO) : 0;
-    return { f, linhas, subtotal, cheio, desconto, total: r2(cheio - desconto) };
+    const c = P.calcular(caixas, cond, { forma: pagamento, parcelas: parcCartao });
+    const linhas = catalogo.map((p) => ({ p, q: qtd[p.produto_id] || 0, preco: c.display })).filter((l) => l.q > 0);
+    return { ...c, f: faixaDe(caixas), linhas, cheio: c.subtotal };
   }
 
   function desenharFaixas(f) {
     const box = $('#faixas'); box.innerHTML = '';
-    for (const x of FAIXAS) box.append(el('span', x === f ? 'atual' : '', `${x.max ? `${x.min}–${x.max}` : `${x.min}+`} cx · ${brl(x.un)}/un`));
+    const dica = $('#faixa-dica');
+    if (cond.preco_unidade) { dica.textContent = `Sua loja tem preço negociado: ${brl(P.precoUnidade(caixas, cond))} por unidade, em qualquer quantidade.`; return; }
+    for (const x of FAIXAS) box.append(el('span', x === f ? 'atual' : '', `${x.max ? `${x.min}–${x.max}` : `${x.min}+`} cx · ${brl(P.precoUnidade(x.min, cond))}/un`));
     const prox = FAIXAS.find((x) => x.min > caixas);
-    $('#faixa-dica').textContent = prox
-      ? `Com ${prox.min} caixas o preço cai para ${brl(prox.un)} por unidade (${brl(prox.un * 48)} a caixa).`
-      : 'Você está na melhor faixa de preço.';
+    dica.textContent = (Number(cond.desconto_pct) ? `Preços já com o seu desconto de ${pctTxt(cond.desconto_pct)}. ` : '') + (prox
+      ? `Com ${prox.min} caixas o preço cai para ${brl(P.precoUnidade(prox.min, cond))} por unidade (${brl(P.precoDisplay(prox.min, cond) * 4)} a caixa).`
+      : 'Você está na melhor faixa de preço.');
   }
 
   function opcao(valor, titulo, detalhe, valorTxt, ativo, extra) {
@@ -321,43 +357,35 @@
 
   function desenharPagamentos(c) {
     const box = $('#pagamentos'); box.innerHTML = '';
-    // Pix antecipado: 3% sobre a mercadoria
-    const pix = r2(c.cheio - r2(c.cheio * PIX_DESCONTO));
-    box.append(opcao('pix', 'Pix antecipado · 3% de desconto', `QR code na hora. O pedido segue quando o Pix cai. Economia de ${brl(c.cheio - pix)}.`, brl(pix), true));
-    // Cartão: até 2x
+    const fs = P.formas(cond), semLoja = !podeComprar();
+    if (!fs[pagamento].ok) pagamento = ['pix', 'cartao', 'boleto'].find((x) => fs[x].ok) || 'pix';
+    const px = P.calcular(caixas, cond, { forma: 'pix' }), bo = P.calcular(caixas, cond, { forma: 'boleto' });
+    box.append(opcao('pix', `Pix antecipado${px.desconto ? ` · ${pctTxt(px.pix_pct)} de desconto` : ''}`, fs.pix.ok ? `QR code na hora. O pedido segue quando o Pix cai.${px.desconto ? ` Economia de ${brl(px.desconto)}.` : ''}` : fs.pix.motivo, fs.pix.ok ? brl(px.total) : null, fs.pix.ok));
+    parcCartao = Math.min(parcCartao, fs.cartao.max);
     const parc = el('div', 'parc');
-    [1, 2].forEach((n) => {
-      const b = el('button', parcCartao === n ? 'on' : '', n === 1 ? `1x ${brl(c.cheio)}` : `2x ${brl(c.cheio / 2)}`); b.type = 'button';
+    if (fs.cartao.ok) for (let n = 1; n <= fs.cartao.max; n++) {
+      const b = el('button', parcCartao === n ? 'on' : '', `${n}x ${brl(c.cheio / n)}`); b.type = 'button';
       b.onclick = (ev) => { ev.preventDefault(); parcCartao = n; pagamento = 'cartao'; desenharCarrinho(); };
       parc.append(b);
-    });
-    box.append(opcao('cartao', 'Cartão de crédito', 'Em até 2x, na página segura de pagamento.', null, true, parc));
-    // Boleto: desde 1 caixa master (inclusive 1º pedido), sem vencidos; nº de boletos pelo valor do pedido
-    const n = parcelasBoleto(c.cheio);
-    const dias = Array.from({ length: n }, (_, k) => 7 * (k + 1)).join(' / ');
-    // admin sem loja escolhida: mostra as condições do boleto; a trava (boleto vencido) vale quando escolher a loja
-    const semLoja = !podeComprar();
-    const ok = semLoja || !!cond.boleto_ok;
-    const det = ok
-      ? `${n === 1 ? '1 boleto' : `${n} boletos de ${brl(c.cheio / n)}`}, vencendo em ${dias} dias. O pedido segue na hora.` +
-        (semLoja ? ' Fica bloqueado só se a loja escolhida tiver boleto vencido.' : '')
-      : (cond.boleto_motivo || 'Boleto indisponível no momento.');
-    if (!ok && pagamento === 'boleto') pagamento = 'pix';
-    box.append(opcao('boleto', `Boleto${ok ? ` · ${n}x` : ''}`, det, ok ? brl(c.cheio) : null, ok));
+    }
+    box.append(opcao('cartao', 'Cartão de crédito', fs.cartao.ok ? `Em até ${fs.cartao.max}x, na página segura de pagamento.` : fs.cartao.motivo, null, fs.cartao.ok, parc));
+    const det = fs.boleto.ok
+      ? `${bo.parcelas === 1 ? '1 boleto' : `${bo.parcelas} boletos de ${brl(bo.valores[0])}`}, vencendo em ${bo.dias.join(' / ')} dias. O pedido segue na hora.` + (semLoja ? ' Depende das condições da loja escolhida.' : '')
+      : fs.boleto.motivo;
+    box.append(opcao('boleto', `Boleto${fs.boleto.ok ? ` · ${bo.parcelas}x` : ''}`, det, fs.boleto.ok ? brl(c.cheio) : null, fs.boleto.ok));
   }
 
   function desenharCarrinho() {
     const c = calcular();
     desenharFaixas(c.f);
-    // preço por display/unidade da faixa atual nos cartões dos sabores
-    document.querySelectorAll('[data-preco-display]').forEach((s) => { s.textContent = brl(c.f.un * Number(s.dataset.precoDisplay)); });
-    document.querySelectorAll('[data-preco-un]').forEach((s) => { s.textContent = `${brl(c.f.un)} por unidade`; });
-    $('#master-preco').textContent = `${brl(c.f.un * 48)} por caixa master`;
+    document.querySelectorAll('[data-preco-display]').forEach((s) => { s.textContent = brl(c.display); });
+    document.querySelectorAll('[data-preco-un]').forEach((s) => { s.textContent = `${brl(c.un)} por unidade`; });
+    $('#master-preco').textContent = `${brl(c.caixa)} por caixa master`;
 
     const box = $('#carrinho-linhas'); box.innerHTML = '';
     let n = 0;
     const cab = el('div', 'cl');
-    cab.append(el('strong', null, `${caixas} caixa${caixas > 1 ? 's' : ''} master`), el('span', null, `${alvo()} displays · ${brl(c.f.un)}/un`));
+    cab.append(el('strong', null, `${caixas} caixa${caixas > 1 ? 's' : ''} master`), el('span', null, `${alvo()} displays · ${brl(c.un)}/un`));
     box.append(cab);
     for (const l of c.linhas) {
       n += l.q;
@@ -376,20 +404,20 @@
     const res = $('#resumo'); res.innerHTML = '';
     const linha = (a, b) => { const d = el('div', 'cl'); d.append(el('span', null, a), el('span', null, b)); res.append(d); };
     linha('Subtotal', brl(c2.cheio));
-    if (c2.desconto) linha('Desconto Pix (3%)', '− ' + brl(c2.desconto));
-    if (pagamento === 'cartao' && parcCartao > 1) linha('No cartão', `2x de ${brl(c2.total / 2)}`);
-    if (pagamento === 'boleto') {
-      const nb = parcelasBoleto(c2.total);
-      dividir(c2.total, nb).forEach((v, k) => linha(`Boleto ${k + 1} · ${7 * (k + 1)} dias`, brl(v)));
-    }
+    if (c2.desconto) linha(`Desconto Pix (${pctTxt(c2.pix_pct)})`, '− ' + brl(c2.desconto));
+    if (pagamento === 'cartao' && parcCartao > 1) linha('No cartão', `${parcCartao}x de ${brl(c2.total / parcCartao)}`);
+    if (pagamento === 'boleto') c2.valores.forEach((v, k) => linha(`Boleto ${k + 1} · ${c2.dias[k]} dias`, brl(v)));
     $('#carrinho-total').textContent = brl(c2.total);
 
     desenharEnvios($('#envios'), envio, (v) => { envio = v; desenharCarrinho(); });
     $('#frete-admin').hidden = !(eu && eu.admin);
     const frete = $('#frete-nota'); frete.innerHTML = '';
-    frete.append(textoFrete(envio, freteEhCIF(envio, caixas, cond.uf, freteAdmin), caixas, cond.uf, !!freteAdmin), ' ', info('frete'));
+    frete.append(textoFrete(envio, freteEhCIF(envio, caixas, cond.uf, freteAdmin, cond), caixas, cond.uf, !!freteAdmin), ' ', info('frete'));
 
-    $('#finalizar').disabled = n !== alvo() || !podeComprar();
+    const minimo = Number(cond.minimo_caixas) || 1;
+    if (caixas < minimo) box.append(el('p', 'nota', `O pedido mínimo desta loja é de ${minimo} caixas master.`));
+    if (cond.situacao === 'bloqueado') box.append(el('p', 'msg erro', 'Os pedidos desta loja estão bloqueados. Fale com o comercial da Bëlvor.'));
+    $('#finalizar').disabled = n !== alvo() || !podeComprar() || caixas < minimo || cond.situacao === 'bloqueado';
   }
 
   function mudaCaixas(v) {
@@ -424,7 +452,7 @@
   $('#finalizar').addEventListener('click', async () => {
     const itens = Object.entries(qtd).filter(([, q]) => q > 0).map(([produto_id, quantidade]) => ({ produto_id: Number(produto_id), quantidade }));
     const c = calcular();
-    const pagTxt = pagamento === 'pix' ? 'Pix antecipado (-3%)' : pagamento === 'cartao' ? `cartão em ${parcCartao}x` : `boleto em ${parcelasBoleto(c.total)}x`;
+    const pagTxt = pagamento === 'pix' ? 'Pix antecipado' : pagamento === 'cartao' ? `cartão em ${parcCartao}x` : `boleto em ${c.parcelas}x`;
     if (!confirm(`Confirmar pedido${lojaAdmin ? ` para ${lojaAdmin.nome}` : ''} de ${caixas} caixa(s) master — ${brl(c.total)} (${pagTxt}) · envio: ${ENVIOS[envio][0]}?`)) return;
     $('#finalizar').disabled = true; msg('#pedido-msg', 'Enviando pedido…');
     const r = await chamar({ acao: 'criar', itens, caixas_master: caixas, pagamento, parcelas: pagamento === 'cartao' ? parcCartao : undefined, observacao: $('#obs').value, contato_id: lojaAdmin ? lojaAdmin.contato_id : undefined, envio, frete: eu.admin && freteAdmin ? freteAdmin : undefined });
@@ -558,45 +586,243 @@
     tb.append(body);
   }
 
-  /* ---------- administração ---------- */
-  let buscaT = null;
-  $('#acc-busca').addEventListener('input', () => {
-    clearTimeout(buscaT); $('#acc-contato').value = '';
-    buscaT = setTimeout(async () => {
-      const q = $('#acc-busca').value.trim(); const box = $('#acc-sugestoes'); box.innerHTML = '';
+  /* ---------- clientes e condições (admin) ---------- */
+  const F = $('#ficha');
+  let cli = null, cliFiltro = 'todos';
+  const CLI_FILTROS = [
+    ['todos', 'Todos', () => true], ['revisar', 'Para revisar', (k) => k.situacao === 'revisar'],
+    ['sem_boleto', 'Boleto bloqueado', (k) => !k.condicoes.boleto_ok], ['especial', 'Condição especial', (k) => especial(k).length > 0],
+    ['sem_acesso', 'Sem acesso criado', (k) => !k.acessos.length], ['sem_email', 'Sem e-mail', (k) => !k.email_bling && !k.acessos.length],
+  ];
+  const formaTxt = (h) => !h ? 'Sem pedidos' : [h.boletos && `${h.boletos} em boleto`, h.avista && `${h.avista} à vista`, h.cartao && `${h.cartao} em cartão`, h.sem_forma && `${h.sem_forma} sem forma no Bling`].filter(Boolean).join(', ');
+  function especial(k) {
+    const o = [];
+    if (k.preco_unidade) o.push(`${brl(k.preco_unidade)}/un`);
+    if (Number(k.desconto_pct)) o.push(`-${pctTxt(k.desconto_pct)}`);
+    if (Number(k.pix_desconto) !== 3) o.push(`Pix -${pctTxt(k.pix_desconto)}`);
+    if (Number(k.boleto_primeiro_dias) !== 7 || k.boleto_parcelas) o.push(`Boleto ${k.boleto_parcelas ? k.boleto_parcelas + 'x, ' : ''}1º em ${k.boleto_primeiro_dias} dias`);
+    if (Number(k.cartao_parcelas) !== 2) o.push(`Cartão ${k.cartao_parcelas}x`);
+    if (k.frete !== 'politica') o.push(`Frete ${k.frete}`);
+    if (Number(k.minimo_caixas) > 1) o.push(`Mín. ${k.minimo_caixas} caixas`);
+    return o;
+  }
+  const badge = (aba, n) => { document.querySelector(`[data-aba="${aba}"] b`).textContent = n || ''; };
+  async function carregarClientes() {
+    const r = await api('admin_clientes');
+    if (r.error) { $('#tab-cli').innerHTML = ''; $('#tab-cli').append(el('caption', 'msg erro', traduz(r.error))); return; }
+    cli = r.data;
+    badge('clientes', cli.clientes.filter((k) => k.situacao === 'revisar').length);
+    badge('cadastros', cli.cadastros.filter((c) => c.situacao === 'pendente').length);
+    desenharClientes(); desenharCadastros();
+  }
+  const celula = (cls, ...x) => { const t = el('td', cls); t.append(...x.filter((v) => v != null)); return t; };
+  function desenharClientes() {
+    const bf = $('#cli-filtros'); bf.innerHTML = '';
+    for (const [id, nome, f] of CLI_FILTROS) {
+      const b = el('button', cliFiltro === id ? 'on' : '', `${nome} (${cli.clientes.filter(f).length})`); b.type = 'button';
+      b.onclick = () => { cliFiltro = id; desenharClientes(); }; bf.append(b);
+    }
+    const q = $('#cli-busca').value.trim().toLowerCase(), f = CLI_FILTROS.find((x) => x[0] === cliFiltro)[2];
+    const lista = cli.clientes.filter(f).filter((k) => !q || [k.nome, k.documento, String(k.documento || '').replace(/\D/g, ''), k.municipio].join(' ').toLowerCase().includes(q));
+    const t = $('#tab-cli'); t.innerHTML = '';
+    cab(t, [['Cliente'], ['Compras', true, 'cli_compras'], ['Último pedido'], ['Pode pagar com', false, 'cli_formas'], ['Condição especial', false, 'cli_especial'], ['Acesso ao portal', false, 'cli_acesso']]);
+    const b = el('tbody');
+    for (const k of lista) {
+      const tr = el('tr', 'abre'), h = k.historico, c = k.condicoes;
+      const nome = el('button', 'link', k.nome || '#' + k.contato_id); nome.type = 'button'; nome.style.textAlign = 'left';
+      const formas = [k.pix && 'Pix', k.cartao && 'Cartão', c.boleto_ok && 'Boleto'].filter(Boolean).map((x) => st(x, 'ok'));
+      if (!c.boleto_ok) formas.push(st(c.vencidos_qtd > 0 && k.boleto ? `Boleto vencido: ${brl(c.vencidos_valor)}` : 'Sem boleto', 'ruim'));
+      const ac = k.acessos.length ? k.acessos.map((a) => el('small', null, a.email + (a.ultimo_acesso ? '' : ' (nunca entrou)')))
+        : [el('small', null, k.email_bling ? `Reconhecido pelo e-mail ${k.email_bling}` : 'Sem e-mail no Bling')];
+      tr.append(celula('', k.situacao === 'ativo' ? null : st(k.situacao === 'revisar' ? 'Revisar' : 'Bloqueado', 'alerta'), nome, el('small', null, [k.documento, [k.municipio, k.uf].filter(Boolean).join('/')].filter(Boolean).join(' · '))),
+        celula('num', h ? brl(h.total) : '—', h ? el('small', null, `${h.pedidos} pedido${h.pedidos > 1 ? 's' : ''}`) : null), celula('', h ? data(h.ultimo) : '—'),
+        celula('', ...formas), celula('', especial(k).join(' · ') || 'Tabela'), celula('', ...ac));
+      tr.onclick = () => abrirFicha(k); b.append(tr);
+    }
+    if (!lista.length) { const tr = el('tr'), td = el('td', 'vazio', 'Nenhum cliente neste filtro.'); td.colSpan = 6; tr.append(td); b.append(tr); }
+    t.append(b);
+  }
+  $('#cli-busca').addEventListener('input', () => { if (cli) desenharClientes(); });
+
+  let cliT = null;
+  $('#cli-novo').addEventListener('input', () => {
+    clearTimeout(cliT);
+    cliT = setTimeout(async () => {
+      const q = $('#cli-novo').value.trim(), box = $('#cli-sugestoes'); box.innerHTML = '';
       if (q.length < 3) return;
       const r = await api('admin_buscar', { q });
       for (const c of r.data || []) {
         const b = el('button'); b.type = 'button';
         b.append(c.nome + ' ', el('small', null, [c.documento, [c.municipio, c.uf].filter(Boolean).join('/')].filter(Boolean).join(' · ')));
-        b.onclick = () => escolherCliente(c.contato_id, c.nome);
+        b.onclick = async () => {
+          box.innerHTML = ''; $('#cli-novo').value = '';
+          let k = cli.clientes.find((x) => x.contato_id === c.contato_id);
+          if (!k) { const s = await api('admin_cliente_salvar', { contato_id: c.contato_id }); if (s.error) { alert(traduz(s.error)); return; } await carregarClientes(); k = cli.clientes.find((x) => x.contato_id === c.contato_id); }
+          if (k) abrirFicha(k);
+        };
         box.append(b);
       }
       if (!(r.data || []).length) box.append(el('button', null, 'Nenhum cliente encontrado no Bling'));
     }, 250);
   });
-  function escolherCliente(id, nome) {
-    $('#acc-contato').value = id; $('#acc-busca').value = nome; $('#acc-sugestoes').innerHTML = '';
-    $('#acc-email').focus();
-  }
-  $('#form-acesso').addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    if (!$('#acc-contato').value) { msg('#acc-msg', 'Escolha o cliente do Bling na lista.', 'erro'); return; }
-    const r = await api('admin_salvar', {
-      email: $('#acc-email').value, contato_id: Number($('#acc-contato').value), ativo: true, nome: $('#acc-nome').value,
-    });
-    if (r.error) { msg('#acc-msg', traduz(r.error), 'erro'); return; }
-    msg('#acc-msg', `Acesso salvo para ${r.data.email}. Avise a loja: abrir o portal → "Primeiro acesso" com este e-mail.`, 'ok');
-    $('#form-acesso').reset(); $('#acc-contato').value = '';
-    carregarAdmin();
-  });
 
-  function condicaoTxt(c) {
-    if (!c) return st('—');
-    if (c.vencidos_qtd > 0) return st(`Vencido: ${c.vencidos_qtd} · ${brl(c.vencidos_valor)}`, 'ruim');
-    if (c.primeiro_pedido) return st('Boleto ok · 1º pedido (caixa mista)', 'ok');
-    return st('Boleto ok', 'ok');
+  function desenharCadastros() {
+    const t = $('#tab-cad'); t.innerHTML = '';
+    cab(t, [['Loja'], ['Quem compra'], ['Enviado em'], ['No Bling', false, 'cad_bling'], ['Situação']]);
+    const b = el('tbody');
+    for (const c of cli.cadastros) {
+      const tr = el('tr', 'abre'), nome = el('button', 'link', c.fantasia || c.razao); nome.type = 'button';
+      tr.append(celula('', nome, el('small', null, `${c.documento} · ${c.municipio}/${c.uf}`)), celula('', c.responsavel, el('small', null, `${c.email} · ${c.telefone}`)), celula('', data(c.criado_em)),
+        celula('', c.no_bling ? `Já existe: ${c.no_bling.map((x) => x.nome).join(', ')}` : 'Cliente novo'), celula('', c.situacao === 'pendente' ? st('Aguardando você', 'alerta') : c.situacao === 'aprovado' ? st('Aprovado', 'ok') : st('Recusado', 'ruim')));
+      tr.onclick = () => abrirCadastro(c); b.append(tr);
+    }
+    if (!cli.cadastros.length) { const tr = el('tr'), td = el('td', 'vazio', 'Nenhum cadastro recebido. Quando uma loja nova criar conta, ela aparece aqui para você aprovar.'); td.colSpan = 5; tr.append(td); b.append(tr); }
+    t.append(b);
   }
+
+  /* ficha: topo + corpo + pé fixo */
+  function montarFicha(olho, titulo, sub) {
+    F.innerHTML = '';
+    const topo = el('div', 'ficha-topo'), x = el('button', 'link', 'Fechar'); x.type = 'button'; x.onclick = () => F.close();
+    const h = el('h2', null, titulo); h.id = 'ficha-nome';
+    topo.append(x, el('span', 'olho', olho), h, el('span', 'nota', sub));
+    const corpo = el('div', 'ficha-corpo'), pe = el('div', 'ficha-pe'); F.append(topo, corpo, pe);
+    if (!F.open) F.showModal(); F.scrollTop = 0;
+    return { corpo, pe };
+  }
+  const h3 = (txt, inf) => { const h = el('h3', null, txt + ' '); if (inf) h.append(info(inf)); return h; };
+  const campo = (rot, inp) => { const l = el('label', null, rot); l.append(inp); return l; };
+  function entrada(tipo, valor, at) { const i = el('input'); i.type = tipo; if (tipo === 'checkbox') i.checked = !!valor; else i.value = valor ?? ''; Object.assign(i, at || {}); return i; }
+  function escolha(valor, ops) { const s = el('select'); ops.forEach(([v, t]) => { const o = el('option', null, t); o.value = v; s.append(o); }); s.value = String(valor ?? ''); return s; }
+
+  // editor de condições: usado na ficha do cliente e na aprovação do cadastro
+  function editorCondicoes(corpo, k) {
+    const i = {
+      pix: entrada('checkbox', k.pix), pix_desconto: entrada('number', k.pix_desconto, { min: 0, max: 30, step: 0.5 }),
+      cartao: entrada('checkbox', k.cartao), cartao_parcelas: escolha(k.cartao_parcelas, Array.from({ length: 12 }, (_, n) => [n + 1, `${n + 1}x`])),
+      boleto: entrada('checkbox', k.boleto), boleto_primeiro_dias: entrada('number', k.boleto_primeiro_dias, { min: 1, max: 90 }),
+      boleto_parcelas: escolha(k.boleto_parcelas, [['', 'Pelo valor'], ...Array.from({ length: 12 }, (_, n) => [n + 1, `${n + 1} boleto${n ? 's' : ''}`])]),
+      bloquear_vencido: entrada('checkbox', k.bloquear_vencido),
+      preco_unidade: entrada('number', k.preco_unidade, { min: 0.01, max: 99, step: 0.01, placeholder: 'Tabela' }), desconto_pct: entrada('number', k.desconto_pct, { min: 0, max: 60, step: 0.5 }),
+      frete: escolha(k.frete, [['politica', 'Pela política'], ['CIF', 'Bëlvor paga sempre'], ['FOB', 'Loja paga sempre']]),
+      minimo_caixas: entrada('number', k.minimo_caixas, { min: 1, max: 50 }), primeira_mista: entrada('checkbox', k.primeira_mista),
+    };
+    const regra = (marca, nome, ...det) => {
+      const d = el('div', 'regra'), l = el('label'); l.append(marca, nome); const dd = el('div', 'det'); dd.append(...det); d.append(l, dd);
+      const pinta = () => d.classList.toggle('off', !marca.checked); marca.addEventListener('change', pinta); pinta(); return d;
+    };
+    corpo.append(h3('Pagamento e prazo', 'cond_pagamento'),
+      regra(i.pix, 'Pix', campo('Desconto (%)', i.pix_desconto)), regra(i.cartao, 'Cartão', campo('Parcelas até', i.cartao_parcelas)),
+      regra(i.boleto, 'Boleto', campo('1º vencimento (dias)', i.boleto_primeiro_dias), campo('Nº de boletos', i.boleto_parcelas)));
+    const venc = el('label', null); venc.style.cssText = 'display:flex;gap:10px;align-items:center;margin-top:14px;color:#000'; venc.append(i.bloquear_vencido, 'Bloquear boleto enquanto houver boleto vencido em aberto');
+    corpo.append(venc, h3('Preço', 'cond_preco'));
+    const cp = el('div', 'campos'), p1 = campo('Preço fixo por unidade (R$)', i.preco_unidade), p2 = campo('Desconto sobre o preço (%)', i.desconto_pct); p1.className = p2.className = 'c3'; cp.append(p1, p2);
+    const previa = el('div', 'previa'); corpo.append(cp, previa, h3('Pedido e frete', 'cond_pedido'));
+    const ce = el('div', 'campos'), e1 = campo('Frete por conta', i.frete), e2 = campo('Pedido mínimo (caixas master)', i.minimo_caixas); e1.className = e2.className = 'c3'; ce.append(e1, e2);
+    const mi = el('label', null); mi.style.cssText = 'display:flex;gap:10px;align-items:center;color:#000'; mi.append(i.primeira_mista, 'Primeiro pedido com 1 display de cada sabor'); corpo.append(ce, mi);
+    const ler = () => Object.fromEntries(Object.entries(i).map(([n, x]) => [n, x.type === 'checkbox' ? x.checked : x.value === '' ? (['preco_unidade', 'boleto_parcelas'].includes(n) ? '' : undefined) : ['frete'].includes(n) ? x.value : Number(x.value)]));
+    const pintar = () => {
+      const v = ler(), cd = { preco_unidade: v.preco_unidade || null, desconto_pct: v.desconto_pct || 0, pix_desconto: v.pix_desconto ?? 3, boleto_primeiro_dias: v.boleto_primeiro_dias || 7, boleto_parcelas: v.boleto_parcelas || null };
+      previa.innerHTML = '';
+      for (const n of [1, 4, 7, 10]) { const c = P.calcular(n, cd, { forma: 'boleto' }), d = el('div', null, `${n} caixa${n > 1 ? 's' : ''}`); d.append(el('b', null, brl(c.subtotal)), `${brl(c.un)}/un · ${c.parcelas} boleto${c.parcelas > 1 ? 's' : ''}: ${c.dias.join('/')} dias`); previa.append(d); }
+    };
+    Object.values(i).forEach((x) => x.addEventListener('input', pintar)); pintar();
+    return { ler, valido: () => { const r = Object.values(i).find((x) => !x.checkValidity()); if (r) r.reportValidity(); return !r; } };
+  }
+  const listaDados = (pares) => { const dl = el('dl', 'dados'); pares.filter(([, v]) => v).forEach(([a, b]) => { const d = el('div'); d.append(el('dt', null, a), el('dd', null, b)); dl.append(d); }); return dl; };
+
+  function abrirFicha(k) {
+    const { corpo, pe } = montarFicha('Cliente', k.nome || '#' + k.contato_id, [k.documento, [k.municipio, k.uf].filter(Boolean).join('/')].filter(Boolean).join(' · '));
+    const h = k.historico, c = k.condicoes;
+    corpo.append(h3('O que os pedidos mostram', 'cli_historico'), h ? listaDados([
+      ['Compras', `${brl(h.total)} em ${h.pedidos} pedido${h.pedidos > 1 ? 's' : ''}`], ['Período', `${data(h.primeiro)} a ${data(h.ultimo)}`], ['Como pagou', formaTxt(h)],
+      ['Prazos dos boletos', (h.prazos || []).map((d) => `${d} dias`).join(', ')], ['Preço por unidade', (h.precos_un || []).map(brl).join(', ')], ['Descontos dados', Number(h.descontos) ? brl(h.descontos) : ''],
+      ['Boletos vencidos em aberto', c.vencidos_qtd > 0 ? `${c.vencidos_qtd}, somando ${brl(c.vencidos_valor)}` : 'Nenhum']]) : el('p', 'nota', 'Ainda não há pedido de loja deste cliente no Bling.'));
+    const sit = escolha(k.situacao, [['ativo', 'Ativo: pode comprar'], ['revisar', 'Em revisão: não é reconhecido sozinho'], ['bloqueado', 'Bloqueado: não faz pedidos']]);
+    corpo.append(h3('Situação'), campo('Situação no portal', sit));
+    const ed = editorCondicoes(corpo, k);
+    const obs = el('textarea'); obs.rows = 2; obs.maxLength = 500; obs.value = k.observacao || ''; corpo.append(h3('Anotação interna'), campo('Só a equipe vê', obs));
+
+    corpo.append(h3('Acessos ao portal', 'cli_acesso'));
+    if (k.email_bling) corpo.append(el('p', 'nota', `E-mail no Bling: ${k.email_bling}. Quem criar conta com ele é ligado a esta loja automaticamente.`));
+    const recarrega = async () => { await carregarClientes(); const n = cli.clientes.find((x) => x.contato_id === k.contato_id); if (n) abrirFicha(n); };
+    for (const a of k.acessos) {
+      const l = el('label'); l.style.cssText = 'display:flex;gap:10px;align-items:center;color:#000'; const m = entrada('checkbox', a.ativo);
+      m.onchange = async () => { const x = await api('admin_salvar', { email: a.email, contato_id: k.contato_id, ativo: m.checked }); if (x.error) { alert(traduz(x.error)); m.checked = !m.checked; } };
+      l.append(m, `${a.email} · ${a.ultimo_acesso ? 'entrou em ' + data(a.ultimo_acesso) : 'nunca entrou'}`); corpo.append(l);
+    }
+    const em = entrada('email', '', { placeholder: 'pessoa@loja.com.br' }), add = el('button', 'botao sec', 'Liberar e-mail'); add.type = 'button';
+    add.onclick = async () => { if (!em.value || !em.checkValidity()) { em.reportValidity(); return; } const x = await api('admin_salvar', { email: em.value, contato_id: k.contato_id, ativo: true }); if (x.error) alert(traduz(x.error)); else recarrega(); };
+    corpo.append(campo('Liberar outro e-mail para esta loja', em), add);
+    const vp = el('button', 'botao sec', 'Ver pedidos'); vp.type = 'button'; vp.onclick = () => { F.close(); histContato = { id: k.contato_id, nome: k.nome }; abrirAba('historico'); };
+
+    const salvar = el('button', 'botao', 'Salvar condições'), m = el('p', 'msg'); salvar.type = 'button'; m.setAttribute('role', 'status');
+    salvar.onclick = async () => {
+      if (!ed.valido()) return;
+      salvar.disabled = true; m.textContent = 'Salvando…'; m.className = 'msg';
+      const r = await api('admin_cliente_salvar', { contato_id: k.contato_id, situacao: sit.value, observacao: obs.value, ...ed.ler() });
+      salvar.disabled = false;
+      if (r.error) { m.textContent = traduz(r.error); m.className = 'msg erro'; return; }
+      m.textContent = 'Condições salvas. Já valem no próximo pedido.'; m.className = 'msg ok'; carregarClientes();
+    };
+    pe.append(salvar, vp, m);
+  }
+
+  const CONDICAO_PADRAO = { pix: true, pix_desconto: 3, cartao: true, cartao_parcelas: 2, boleto: false, boleto_primeiro_dias: 7, boleto_parcelas: null, bloquear_vencido: true, preco_unidade: null, desconto_pct: 0, frete: 'politica', minimo_caixas: 1, primeira_mista: true };
+  function abrirCadastro(c) {
+    const { corpo, pe } = montarFicha('Cadastro recebido', c.fantasia || c.razao, `Enviado em ${data(c.criado_em)}`);
+    corpo.append(h3('Dados da loja'), listaDados([['Razão social ou nome', c.razao], ['CNPJ ou CPF', c.documento], ['Inscrição estadual', c.ie || 'Não informada'], ['Quem compra', c.responsavel], ['E-mail da conta', c.email], ['WhatsApp', c.telefone],
+      ['Endereço', `${c.endereco}, ${c.numero}${c.complemento ? ' · ' + c.complemento : ''}, ${c.bairro}, ${c.municipio}/${c.uf}, CEP ${c.cep}`], ['Mensagem', c.mensagem]]));
+    if (c.situacao !== 'pendente') { corpo.append(el('p', 'aviso', `${c.situacao === 'aprovado' ? 'Aprovado' : 'Recusado'} por ${c.decidido_por} em ${data(c.decidido_em)}${c.motivo ? ': ' + c.motivo : ''}.`)); return; }
+    corpo.append(h3('Cliente no Bling', 'cad_bling'));
+    const ex = c.no_bling || []; let destino = ex.length ? String(ex[0].contato_id) : '';
+    if (ex.length) {
+      const s = escolha(destino, ex.map((x) => [x.contato_id, `Ligar a ${x.nome} (${[x.municipio, x.uf].filter(Boolean).join('/')})`])); s.onchange = () => { destino = s.value; };
+      corpo.append(el('p', 'nota', `Este CNPJ/CPF já é cliente, mas o e-mail da conta é diferente do cadastro${ex[0].email_bling ? ` (${ex[0].email_bling})` : ''}. Confirme com a loja antes de aprovar.`), campo('Ao aprovar', s));
+    } else corpo.append(el('p', 'nota', 'CNPJ/CPF novo. Ao aprovar, o portal cria o cliente no Bling com os dados acima.'));
+    const atual = ex.length && cli.clientes.find((x) => String(x.contato_id) === destino);
+    const ed = editorCondicoes(corpo, atual || CONDICAO_PADRAO);
+    const ok = el('button', 'botao', 'Aprovar e liberar'), nao = el('button', 'botao sec', 'Recusar'), m = el('p', 'msg'); ok.type = nao.type = 'button'; m.setAttribute('role', 'status');
+    ok.onclick = async () => {
+      if (!ed.valido()) return;
+      ok.disabled = nao.disabled = true; m.textContent = destino ? 'Aprovando…' : 'Criando o cliente no Bling…'; m.className = 'msg';
+      const r = await api('admin_aprovar', { id: c.id, contato_id: destino ? Number(destino) : undefined, condicoes: ed.ler() });
+      ok.disabled = nao.disabled = false;
+      if (r.error) { m.textContent = traduz(r.error); m.className = 'msg erro'; return; }
+      F.close(); carregarClientes();
+    };
+    nao.onclick = async () => {
+      const motivo = prompt('Motivo da recusa (a loja vê este texto):'); if (motivo === null) return;
+      const r = await api('admin_recusar', { id: c.id, motivo }); if (r.error) { m.textContent = traduz(r.error); m.className = 'msg erro'; return; }
+      F.close(); carregarClientes();
+    };
+    pe.append(ok, nao, m);
+  }
+
+  /* ---------- cadastro da loja (conta ainda sem liberação) ---------- */
+  const FL = $('#form-loja');
+  function telaCadastro(c) {
+    mostra('tela-sem-acesso');
+    const pend = c.situacao === 'pendente';
+    $('#sa-pendente').hidden = !pend; FL.hidden = pend;
+    if (c.situacao === 'recusado') msg('#fl-msg', `Cadastro não aprovado${c.motivo ? ': ' + c.motivo : ''}. Corrija e envie de novo, ou fale com o comercial da Bëlvor.`, 'erro');
+    if (c.dados) for (const i of FL.elements) if (i.name && c.dados[i.name] != null) i.value = c.dados[i.name];
+  }
+  $('#sa-corrigir').addEventListener('click', () => { $('#sa-pendente').hidden = true; FL.hidden = false; });
+  FL.elements.cep.addEventListener('change', async () => {
+    const cep = FL.elements.cep.value.replace(/\D/g, ''); if (cep.length !== 8) return;
+    try {
+      const j = await (await fetch(`https://viacep.com.br/ws/${cep}/json/`)).json(); if (j.erro) return;
+      for (const [a, b] of [['endereco', 'logradouro'], ['bairro', 'bairro'], ['municipio', 'localidade'], ['uf', 'uf']]) if (j[b]) FL.elements[a].value = j[b];
+      FL.elements.numero.focus();
+    } catch (e) { /* sem CEP automático: a pessoa digita */ }
+  });
+  FL.addEventListener('submit', async (ev) => {
+    ev.preventDefault(); msg('#fl-msg', 'Enviando…');
+    const r = await api('cadastro_enviar', Object.fromEntries(new FormData(FL)));
+    if (r.error) { msg('#fl-msg', traduz(r.error), 'erro'); return; }
+    msg('#fl-msg', ''); telaCadastro({ situacao: 'pendente' }); scrollTo(0, 0);
+  });
 
   /* ---------- aviso para o admin: pedidos que precisam de alguém ---------- */
   const ESPERA_BLING_MIN = 90; // a fila do Bling roda de hora em hora
@@ -614,8 +840,7 @@
     const box = $('#admin-problemas'); box.innerHTML = '';
     const lista = (pedidos || []).map((p) => [p, problemaDoPedido(p)]).filter(([, m]) => m);
     box.hidden = !lista.length;
-    const aba = document.querySelector('[data-aba="admin"]');
-    aba.textContent = 'Administração' + (lista.length ? ` (${lista.length})` : '');
+    badge('admin', lista.length);
     if (!lista.length) return;
     const tit = el('strong', null, `${lista.length} pedido${lista.length > 1 ? 's precisam' : ' precisa'} de atenção `);
     box.append(tit, info('problemas'));
@@ -633,9 +858,8 @@
 
   async function carregarAdmin() {
     const r = await api('admin_dados');
-    const tu = $('#tab-usuarios'), tp = $('#tab-admin-pedidos'), tc = $('#tab-clientes');
-    tu.innerHTML = ''; tp.innerHTML = ''; tc.innerHTML = '';
-    if (r.error) { tu.append(el('caption', 'msg erro', traduz(r.error))); return; }
+    const tp = $('#tab-admin-pedidos'); tp.innerHTML = '';
+    if (r.error) { tp.append(el('caption', 'msg erro', traduz(r.error))); return; }
     const d = r.data;
     mostrarProblemas(d.pedidos);
 
@@ -653,8 +877,8 @@
         else if (c.contato_id) pode = st(`Loja desativada: ${c.loja || '#' + c.contato_id}`, 'ruim');
         else {
           pode = st('Sem acesso', 'alerta');
-          const b = el('button', 'botao sec', 'Ligar a uma loja'); b.type = 'button';
-          b.onclick = () => { $('#acc-email').value = c.email; $('#acc-busca').focus(); $('#form-acesso').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+          const b = el('button', 'botao sec', 'Abrir clientes'); b.type = 'button';
+          b.onclick = () => { abrirAba('clientes'); };
           acao.append(b);
         }
         const td = (x) => { const t = el('td'); t.append(x); return t; };
@@ -666,27 +890,8 @@
       tco.append(bc);
     }
 
-    cab(tu, [['Loja (Bling)'], ['E-mail'], ['Condição hoje', false, 'condicao_admin'], ['Já criou senha'], ['Ativo'], ['']]);
-    let body = el('tbody');
-    for (const u of d.usuarios) {
-      const tr = el('tr');
-      const salvar = async (ativo) => {
-        const x = await api('admin_salvar', { email: u.email, contato_id: u.contato_id, plano: u.plano, ativo, nome: u.nome });
-        if (x.error) alert(traduz(x.error)); else carregarAdmin();
-      };
-      const at = el('input'); at.type = 'checkbox'; at.checked = u.ativo; at.style.width = 'auto'; at.onchange = () => salvar(at.checked);
-      const ver = el('button', 'botao sec', 'Ver pedidos'); ver.type = 'button';
-      ver.onclick = () => { histContato = { id: u.contato_id, nome: u.nome_cliente }; abrirAba('historico'); };
-      const td = (x) => { const t = el('td'); t.append(x); return t; };
-      tr.append(el('td', null, (u.nome_cliente || '#' + u.contato_id) + (u.documento ? ` · ${u.documento}` : '')), el('td', null, u.email + (u.nome ? ` (${u.nome})` : '')),
-        td(condicaoTxt(u.condicoes)), td(u.ja_entrou ? st('Sim', 'ok') : st('Ainda não', 'alerta')), td(at), td(ver));
-      body.append(tr);
-    }
-    if (!d.usuarios.length) { const tr = el('tr'); const t = el('td', 'vazio', 'Nenhum acesso cadastrado ainda.'); t.colSpan = 6; tr.append(t); body.append(tr); }
-    tu.append(body);
-
     cab(tp, [['Pedido'], ['Data'], ['Loja'], ['Total', true], ['Pagamento'], ['Situação', false, 'situacao_portal'], ['Nº Bling'], ['Erro'], ['']]);
-    body = el('tbody');
+    const body = el('tbody');
     for (const p of d.pedidos) {
       const tr = el('tr'); const [t, c] = STATUS[p.status] || [p.status, ''];
       const acoes = el('td');
@@ -714,17 +919,6 @@
     if (!d.pedidos.length) { const tr = el('tr'); const t = el('td', 'vazio', 'Nenhum pedido pelo portal ainda.'); t.colSpan = 9; tr.append(t); body.append(tr); }
     tp.append(body);
 
-    const comAcesso = new Set(d.usuarios.map((u) => u.contato_id));
-    cab(tc, [['Loja'], ['Documento'], ['Pedidos', true], ['Receita', true, 'clientes_pdv'], ['Último pedido'], ['Acesso']]);
-    body = el('tbody');
-    for (const c of d.clientes) {
-      const tr = el('tr'); const td = el('td');
-      if (comAcesso.has(c.contato_id)) td.append(st('Liberado', 'ok'));
-      else { const b = el('button', 'botao sec', 'Liberar'); b.type = 'button'; b.onclick = () => { escolherCliente(c.contato_id, c.nome); window.scrollTo({ top: 0, behavior: 'smooth' }); }; td.append(b); }
-      tr.append(el('td', null, c.nome), el('td', null, c.documento || '—'), el('td', 'num', c.pedidos), el('td', 'num', brl(c.receita)), el('td', null, data(c.ultimo)), td);
-      body.append(tr);
-    }
-    tc.append(body);
   }
 
 
@@ -758,16 +952,14 @@
 
   // tudo o que o orçamento mostra, calculado pela política comercial
   function orcCalcular() {
-    const f = faixaDe(orc.caixas);
-    const un = f.un, display = r2(un * 12), caixa = r2(un * 48), unidades = orc.caixas * 48;
-    const total = r2(orc.caixas * caixa);
-    const pix = r2(total - r2(total * PIX_DESCONTO));
-    const nb = parcelasBoleto(total);
-    const boletos = dividir(total, nb).map((v, k) => ({ n: k + 1, venc: maisDias(7 * (k + 1)), valor: v }));
+    const f = faixaDe(orc.caixas), cd = orcCond(), fs = P.formas(cd);
+    const px = P.calcular(orc.caixas, cd, { forma: 'pix' }), bo = P.calcular(orc.caixas, cd, { forma: 'boleto' });
+    const { un, display, caixa, unidades } = px, total = px.subtotal, pix = px.total;
+    const boletos = bo.valores.map((v, k) => ({ n: k + 1, venc: maisDias(bo.dias[k]), valor: v }));
     const forcado = $('#orc-frete').value;
-    const cif = freteEhCIF(orc.envio, orc.caixas, orcUF(), forcado);
+    const cif = freteEhCIF(orc.envio, orc.caixas, orcUF(), forcado, cd);
     const pv = Number($('#orc-pv').value);
-    return { f, un, display, caixa, unidades, total, pix, boletos, cif, forcado, pv };
+    return { f, un, display, caixa, unidades, total, pix, pixPct: px.pix_pct, fs, cd, boletos, cif, forcado, pv };
   }
 
   function orcDesenhar() {
@@ -775,7 +967,7 @@
     const c = orcCalcular();
     // faixas
     const fx = $('#orc-faixas'); fx.innerHTML = '';
-    for (const x of FAIXAS) fx.append(el('span', x === c.f ? 'atual' : '', `${x.max ? `${x.min}–${x.max}` : `${x.min}+`} cx · ${brl(x.un)}/un`));
+    for (const x of FAIXAS) fx.append(el('span', x === c.f ? 'atual' : '', `${x.max ? `${x.min}–${x.max}` : `${x.min}+`} cx · ${brl(P.precoUnidade(x.min, c.cd))}/un`));
     $('#orc-caixa-preco').textContent = `${brl(c.caixa)} por caixa master · ${brl(c.un)}/un`;
     // sabores
     const box = $('#orc-sabores'); box.innerHTML = '';
@@ -798,13 +990,13 @@
     linha(`${orc.caixas} caixa${orc.caixas > 1 ? 's' : ''} master`, `${c.unidades} unidades`);
     linha('Preço por unidade', brl(c.un));
     linha('Total', brl(c.total));
-    linha('No Pix (-3%)', brl(c.pix));
-    linha('Cartão', `até 2x de ${brl(c.total / 2)}`);
-    linha('Boleto', `${c.boletos.length}x de ${brl(c.boletos[0].valor)}`);
+    linha(`No Pix (-${pctTxt(c.pixPct)})`, c.fs.pix.ok ? brl(c.pix) : 'não liberado');
+    linha('Cartão', c.fs.cartao.ok ? `até ${c.fs.cartao.max}x de ${brl(c.total / c.fs.cartao.max)}` : 'não liberado');
+    linha('Boleto', c.fs.boleto.ok ? `${c.boletos.length}x de ${brl(c.boletos[0].valor)}` : 'não liberado');
     res.append(el('p', 'nota', `Envio: ${ENVIOS[orc.envio][0]}. ${textoFrete(orc.envio, c.cif, orc.caixas, orcUF(), !!c.forcado)}`));
     const cond = orcCond();
     if (cond.vencidos_qtd > 0) res.append(el('p', 'msg erro', `Este cliente tem ${cond.vencidos_qtd} boleto(s) vencido(s): boleto bloqueado até a quitação.`));
-    if (cond.primeiro_pedido) res.append(el('p', 'nota', 'Primeiro pedido: cada caixa master vai mista, com 1 display de cada sabor.'));
+    if (cond.mista) res.append(el('p', 'nota', 'Primeiro pedido: cada caixa master vai mista, com 1 display de cada sabor.'));
     $('#orc-msg').textContent = n === orcAlvo() ? '' : `Os sabores somam ${n} displays; ${orc.caixas} caixa(s) levam ${orcAlvo()}.`;
     $('#orc-msg').className = 'msg ' + (n === orcAlvo() ? '' : 'erro');
   }
@@ -904,12 +1096,10 @@
     // pagamento e envio lado a lado
     const duas = el('div', 'duas bloco'); doc.append(duas);
     const pag = el('div'); pag.append(el('h2', null, 'Formas de pagamento'));
-    const lp = [
-      ['Pix antecipado (3% de desconto)', brl(c.pix)],
-      ['Cartão de crédito à vista', brl(c.total)],
-      ['Cartão de crédito em 2x', `2x de ${brl(c.total / 2)}`],
-    ];
-    if (cond.vencidos_qtd > 0) lp.push(['Boleto', 'bloqueado: há boleto vencido em aberto']);
+    const lp = [], cm = c.fs.cartao.max;
+    if (c.fs.pix.ok) lp.push([`Pix antecipado${c.pixPct ? ` (${pctTxt(c.pixPct)} de desconto)` : ''}`, brl(c.pix)]);
+    if (c.fs.cartao.ok) { lp.push(['Cartão de crédito à vista', brl(c.total)]); if (cm > 1) lp.push([`Cartão de crédito em ${cm}x`, `${cm}x de ${brl(c.total / cm)}`]); }
+    if (!c.fs.boleto.ok) lp.push(['Boleto', cond.vencidos_qtd > 0 ? 'bloqueado: há boleto vencido em aberto' : 'sob consulta']);
     else c.boletos.forEach((b) => lp.push([`Boleto ${b.n}/${c.boletos.length} · vence ${dataBR(b.venc)}`, brl(b.valor)]));
     pag.append(tabela([['Forma'], ['Valor', 1]], lp));
     pag.append(el('p', 'nota', 'Boletos com vencimento contado a partir da data do pedido, a cada 7 dias. Desconto do Pix sobre a mercadoria, sem incidir no frete.'));
@@ -923,11 +1113,12 @@
     const sFx = sec('Preço conforme o volume');
     const lf = FAIXAS.map((x) => {
       const cx = Math.max(orc.caixas, x.min);
-      return [`${x.max ? `${x.min} a ${x.max}` : `${x.min} ou mais`} caixas`, brl(x.un), brl(x.un * 48), `${cx} cx = ${brl(cx * x.un * 48)}`];
+      const y = P.calcular(x.min, cond, {});
+      return [`${x.max ? `${x.min} a ${x.max}` : `${x.min} ou mais`} caixas`, brl(y.un), brl(y.caixa), `${cx} cx = ${brl(cx * y.caixa)}`];
     });
     sFx.append(tabela([['Volume do pedido'], ['Por unidade', 1], ['Caixa master', 1], ['Exemplo', 1]], lf, (i) => FAIXAS[i] === c.f ? 'marcado' : ''));
     const prox = FAIXAS.find((x) => x.min > orc.caixas);
-    if (prox) sFx.append(el('p', 'nota', `Com ${prox.min} caixas o preço cai para ${brl(prox.un)} por unidade.`));
+    if (prox) sFx.append(el('p', 'nota', cond.preco_unidade ? 'Preço negociado para esta loja, igual em qualquer volume.' : `Com ${prox.min} caixas o preço cai para ${brl(P.precoUnidade(prox.min, cond))} por unidade.`));
 
     // revenda
     const sRev = sec('Potencial de revenda');

@@ -6,21 +6,21 @@
 <title>Portal PDV · Bëlvor</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="brand-fonts.css">
-<link rel="stylesheet" href="portal.css?v=13">
+<link rel="stylesheet" href="portal.css?v=14">
 </head>
 <body>
-<header class="topo">
-  <div class="marca"><img src="simbolo-branco.png" alt="" class="simbolo"><img src="logo-branco.svg" alt="Bëlvor" class="logo"><span class="selo">Portal PDV</span></div>
-  <div class="quem" id="quem" hidden><span id="quem-nome"></span><button type="button" class="link" data-sair>Sair</button></div>
-</header>
+<div class="porta" id="porta">
+<div class="porta-arte">
+  <img src="logo-branco.svg" alt="Bëlvor">
+  <div><span class="olho">Portal PDV</span><p class="frase">Onde prazer e disciplina coexistem.</p></div>
+</div>
+<main class="porta-form">
+<section id="tela-carregando"><p class="nota">Carregando…</p></section>
 
-<main>
-<section id="tela-carregando" class="cartao estreito"><p class="nota">Carregando…</p></section>
-
-<section id="tela-login" class="cartao estreito" hidden>
-  <img src="img/capa.jpg" class="capa" alt="Brownie Salted Caramel Bëlvor">
+<section id="tela-login" hidden>
+  <span class="olho">Área do lojista</span>
   <h1>Entrar</h1>
-  <p class="nota">Portal de reposição para lojas, empórios e cafés parceiros da Bëlvor.</p>
+  <p class="nota">Reposição para lojas, empórios e cafés parceiros da Bëlvor.</p>
   <form id="form-login">
     <label>E-mail<input type="email" id="login-email" autocomplete="username" required></label>
     <label>Senha<input type="password" id="login-senha" autocomplete="current-password" required></label>
@@ -28,14 +28,15 @@
   </form>
   <p class="msg" id="login-msg" role="status"></p>
   <div class="links">
-    <button type="button" class="link" id="ir-cadastro">Primeiro acesso: criar minha senha</button>
+    <button type="button" class="link" id="ir-cadastro">Criar minha conta</button>
     <button type="button" class="link" id="ir-esqueci">Esqueci a senha</button>
   </div>
 </section>
 
-<section id="tela-cadastro" class="cartao estreito" hidden>
-  <h1>Primeiro acesso</h1>
-  <p class="nota">Use o e-mail que a Bëlvor cadastrou para a sua loja. Você vai receber um e-mail para confirmar.</p>
+<section id="tela-cadastro" hidden>
+  <span class="olho">Primeiro acesso</span>
+  <h1>Criar conta</h1>
+  <p class="nota">Já compra da Bëlvor? Use o e-mail do seu cadastro: a loja é reconhecida na hora. Ainda não é cliente? Crie a conta e envie os dados da loja para aprovação.</p>
   <form id="form-cadastro">
     <label>E-mail<input type="email" id="cad-email" autocomplete="username" required></label>
     <label>Crie uma senha (mínimo 8 caracteres)<input type="password" id="cad-senha" autocomplete="new-password" minlength="8" required></label>
@@ -45,7 +46,7 @@
   <button type="button" class="link volta">← Voltar</button>
 </section>
 
-<section id="tela-esqueci" class="cartao estreito" hidden>
+<section id="tela-esqueci" hidden>
   <h1>Esqueci a senha</h1>
   <form id="form-esqueci">
     <label>E-mail<input type="email" id="esq-email" autocomplete="username" required></label>
@@ -55,7 +56,7 @@
   <button type="button" class="link volta">← Voltar</button>
 </section>
 
-<section id="tela-nova-senha" class="cartao estreito" hidden>
+<section id="tela-nova-senha" hidden>
   <h1>Nova senha</h1>
   <form id="form-nova">
     <label>Nova senha (mínimo 8 caracteres)<input type="password" id="nova-senha" autocomplete="new-password" minlength="8" required></label>
@@ -64,21 +65,60 @@
   <p class="msg" id="nova-msg" role="status"></p>
 </section>
 
-<section id="tela-sem-acesso" class="cartao estreito" hidden>
-  <h1>Acesso ainda não liberado</h1>
-  <p>Seu login funcionou, mas este e-mail ainda não está ligado a uma loja parceira. Fale com a Bëlvor para liberar.</p>
-  <button type="button" class="botao" data-sair>Sair</button>
+<section id="tela-sem-acesso" class="largo2" hidden>
+  <div id="sa-pendente" hidden>
+    <span class="olho">Cadastro recebido</span>
+    <h1>Em análise</h1>
+    <p id="sa-pendente-txt">Recebemos os dados da sua loja. A Bëlvor confere e libera as condições de compra. Entre de novo mais tarde para acompanhar.</p>
+    <div class="links"><button type="button" class="link" id="sa-corrigir">Corrigir os dados</button><button type="button" class="link" data-sair>Sair</button></div>
+  </div>
+  <form id="form-loja" hidden>
+    <span class="olho">Sua loja</span>
+    <h1>Dados da loja</h1>
+    <p class="nota" id="fl-nota">Precisamos destes dados para emitir a nota fiscal e entregar. Depois de enviar, a Bëlvor confere e libera a compra.</p>
+    <div class="campos">
+      <label class="c3">CNPJ ou CPF<input name="documento" inputmode="numeric" required></label>
+      <label class="c3">Inscrição estadual (ou "isento")<input name="ie"></label>
+      <label>Razão social ou nome completo<input name="razao" maxlength="120" required></label>
+      <label class="c3">Nome da loja<input name="fantasia" maxlength="60"></label>
+      <label class="c3">Quem compra<input name="responsavel" maxlength="80" autocomplete="name" required></label>
+      <label class="c3">WhatsApp com DDD<input name="telefone" inputmode="tel" autocomplete="tel" required></label>
+      <label class="c3">CEP<input name="cep" inputmode="numeric" autocomplete="postal-code" required></label>
+      <label class="c4">Endereço<input name="endereco" maxlength="120" required></label>
+      <label class="c2">Número<input name="numero" maxlength="10" required></label>
+      <label class="c3">Complemento<input name="complemento" maxlength="60"></label>
+      <label class="c3">Bairro<input name="bairro" maxlength="60" required></label>
+      <label class="c4">Cidade<input name="municipio" maxlength="60" required></label>
+      <label class="c2">UF<input name="uf" maxlength="2" required></label>
+      <label>Mensagem para a Bëlvor (opcional)<textarea name="mensagem" rows="2" maxlength="500"></textarea></label>
+    </div>
+    <button type="submit" class="botao">Enviar para aprovação</button>
+    <p class="msg" id="fl-msg" role="status"></p>
+    <div class="links"><button type="button" class="link" data-sair>Sair</button></div>
+  </form>
 </section>
 
-<section id="app" hidden>
-  <nav class="abas" id="abas">
-    <button type="button" data-aba="pedido" class="ativa">Fazer pedido</button>
-    <button type="button" data-aba="historico">Meus pedidos</button>
-    <button type="button" data-aba="orcamento" hidden>Orçamento</button>
-    <button type="button" data-aba="admin" hidden>Administração</button>
-  </nav>
+</main>
+</div>
 
-  <div id="admin-problemas" class="aviso" style="margin-top:14px" hidden></div>
+<div id="app" class="casca" hidden>
+  <div class="barra"><img src="logo-branco.svg" alt="Bëlvor"><button type="button" id="menu" aria-expanded="false" aria-controls="lateral">Menu</button></div>
+  <aside class="lateral" id="lateral">
+    <img src="logo-branco.svg" alt="Bëlvor" class="logo"><span class="olho">Portal PDV</span>
+    <nav class="abas" id="abas" aria-label="Seções">
+      <button type="button" data-aba="pedido" class="ativa"><i></i><span>Fazer pedido</span></button>
+      <button type="button" data-aba="historico"><i></i><span>Meus pedidos</span></button>
+      <button type="button" data-aba="orcamento" hidden><i></i><span>Orçamento</span></button>
+      <button type="button" data-aba="clientes" hidden><i></i><span>Clientes</span><b></b></button>
+      <button type="button" data-aba="cadastros" hidden><i></i><span>Cadastros</span><b></b></button>
+      <button type="button" data-aba="admin" hidden><i></i><span>Administração</span><b></b></button>
+    </nav>
+    <div class="quem" id="quem" hidden><span id="quem-nome"></span><button type="button" class="link" data-sair>Sair</button></div>
+  </aside>
+  <main class="palco">
+  <header class="capitulo"><div><span class="olho" id="cap-olho"></span><h1><span id="cap-num"></span> <b id="cap-tit" style="font-weight:400"></b></h1></div><p class="nota" id="cap-txt"></p></header>
+
+  <div id="admin-problemas" class="aviso" hidden></div>
 
   <!-- PEDIDO -->
   <div class="aba" id="aba-pedido">
@@ -93,7 +133,7 @@
     <div class="grade-pedido">
       <div>
         <div class="master cartao">
-          <div class="master-passo"><span class="passo">1</span>
+          <div class="master-passo"><span class="passo">01</span>
             <div><h2>Quantas caixas master? <button type="button" class="info" data-info="master">ⓘ</button></h2>
             <p class="nota">Cada caixa master leva <strong>4 displays</strong> de 12 unidades (48 unidades). Quanto mais caixas, menor o preço por unidade <button type="button" class="info" data-info="faixas">ⓘ</button></p>
             <div class="faixas" id="faixas"></div>
@@ -106,21 +146,21 @@
             <span id="master-preco"></span>
           </div>
         </div>
-        <div class="master-passo passo2"><span class="passo">2</span>
+        <div class="master-passo passo2"><span class="passo">02</span>
           <div><h2>Monte com os sabores <button type="button" class="info" data-info="montar">ⓘ</button></h2>
           <p class="nota"><span id="contador" class="contador">0 de 4 displays</span> · <button type="button" class="link" id="sugestao">Preencher 1 de cada sabor por caixa</button></p></div>
         </div>
-        <div id="primeiro-aviso" class="aviso" hidden>Primeiro pedido: cada caixa master vai <strong>mista, com 1 display de cada sabor</strong>, para a loja conhecer o portfólio. Nas reposições você monta como quiser.</div>
+        <div id="primeiro-aviso" class="aviso" hidden>Primeiro pedido: cada caixa master vai <strong>mista, com 1 display de cada sabor</strong>. Nas reposições você monta como quiser.</div>
         <div class="produtos" id="produtos"></div>
       </div>
       <aside class="carrinho cartao">
         <h2>Seu pedido</h2>
         <div id="carrinho-linhas"><p class="nota">Escolha os sabores ao lado.</p></div>
-        <h3 class="nota" style="margin:16px 0 0">Forma de pagamento <button type="button" class="info" data-info="plano">ⓘ</button></h3>
+        <h3 class="sub">Forma de pagamento <button type="button" class="info" data-info="plano">ⓘ</button></h3>
         <div class="pagamentos" id="pagamentos"></div>
         <div class="resumo" id="resumo"></div>
         <div class="total"><span>Total <button type="button" class="info" data-info="total">ⓘ</button></span><strong id="carrinho-total">R$ 0,00</strong></div>
-        <h3 class="nota" style="margin:16px 0 0">Envio <button type="button" class="info" data-info="envio">ⓘ</button></h3>
+        <h3 class="sub">Envio <button type="button" class="info" data-info="envio">ⓘ</button></h3>
         <div class="pagamentos" id="envios"></div>
         <label id="frete-admin" style="margin:10px 0 0" hidden>Frete por conta (só admin, para frete negociado)
           <select id="frete-sel">
@@ -211,44 +251,36 @@
     </div>
   </div>
 
+  <!-- CLIENTES (admin) -->
+  <div class="aba" id="aba-clientes" hidden>
+    <div class="filtros"><input type="search" id="cli-busca" placeholder="Filtrar por nome, CNPJ ou cidade" aria-label="Filtrar clientes"><span id="cli-filtros" class="filtros" style="margin:0"></span></div>
+    <div class="tw"><table class="tabela" id="tab-cli"></table></div>
+    <h2>Incluir outro cliente do Bling</h2>
+    <label class="largo" style="max-width:460px">Quem ainda não comprou como PDV não entra sozinho na lista
+      <input type="text" id="cli-novo" placeholder="Nome ou CNPJ (mín. 3 letras)" autocomplete="off"><div class="sugestoes" id="cli-sugestoes"></div></label>
+  </div>
+
+  <!-- CADASTROS PENDENTES (admin) -->
+  <div class="aba" id="aba-cadastros" hidden><div class="tw"><table class="tabela" id="tab-cad"></table></div></div>
+
   <!-- ADMIN -->
   <div class="aba" id="aba-admin" hidden>
-    <h2 style="margin-top:12px">Contas criadas no portal <button type="button" class="info" data-info="contas">ⓘ</button></h2>
-    <div class="tw" style="margin-bottom:22px"><table class="tabela" id="tab-contas"></table></div>
-
-    <div class="cartao">
-      <h2>Liberar acesso de uma loja</h2>
-      <p class="nota">Cadastre o e-mail da pessoa da loja e ligue ao cliente do Bling. Depois avise a loja para abrir o portal e clicar em <em>Primeiro acesso</em> com esse e-mail — ela cria a própria senha. As contas do portal são separadas das do painel: a senha de um não vale no outro.</p>
-      <form id="form-acesso" class="linha-form">
-        <label class="largo">Cliente do Bling
-          <input type="text" id="acc-busca" placeholder="Nome ou CNPJ (mín. 3 letras)" autocomplete="off">
-          <div class="sugestoes" id="acc-sugestoes"></div>
-        </label>
-        <input type="hidden" id="acc-contato">
-        <label>E-mail de acesso<input type="email" id="acc-email" required></label>
-        <label>Nome de quem acessa (opcional)<input type="text" id="acc-nome"></label>
-        <button type="submit" class="botao">Salvar acesso</button>
-      </form>
-      <p class="msg" id="acc-msg" role="status"></p>
-    </div>
-
-    <h2>Acessos cadastrados</h2>
-    <div class="tw"><table class="tabela" id="tab-usuarios"></table></div>
-
-    <h2>Pedidos do portal <button type="button" class="info" data-info="admin_pedidos">ⓘ</button></h2>
+    <h2 style="margin-top:0">Pedidos do portal <button type="button" class="info" data-info="admin_pedidos">ⓘ</button></h2>
     <div class="tw"><table class="tabela" id="tab-admin-pedidos"></table></div>
-
-    <h2>Lojas que já compram (loja PDV no Bling) <button type="button" class="info" data-info="clientes_pdv">ⓘ</button></h2>
-    <div class="tw"><table class="tabela" id="tab-clientes"></table></div>
+    <h2>Contas criadas <button type="button" class="info" data-info="contas">ⓘ</button></h2>
+    <div class="tw"><table class="tabela" id="tab-contas"></table></div>
   </div>
-</section>
-</main>
+  </main>
+</div>
+
+<dialog class="ficha" id="ficha" aria-labelledby="ficha-nome"></dialog>
 
 <div id="pop" class="pop" hidden role="tooltip"></div>
 <!-- documento do orçamento: só aparece na impressão / PDF -->
 <div id="impressao" aria-hidden="true"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="portal.js?v=13"></script>
+<script src="politica.js?v=14"></script>
+<script src="portal.js?v=14"></script>
 </body>
 </html>
