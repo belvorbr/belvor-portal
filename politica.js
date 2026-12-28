@@ -1,0 +1,62 @@
+/* Política Comercial B2B da Bëlvor + condições liberadas por loja.
+   Fonte única: o site carrega com <script> e as Edge Functions importam o mesmo arquivo.
+   cond = resultado de portal_condicoes (banco). Sem cond, vale a política padrão. */
+(function (g) {
+  const r2 = (v) => Math.round((Number(v) + Number.EPSILON) * 100) / 100;
+  const num = (v, p) => (v === null || v === undefined || v === '' || isNaN(Number(v)) ? p : Number(v));
+  const DISPLAYS_POR_MASTER = 4, UNIDADES_DISPLAY = 12;
+  const FAIXAS = [{ min: 1, max: 3, un: 9.90 }, { min: 4, max: 6, un: 9.60 }, { min: 7, max: 9, un: 9.00 }, { min: 10, max: null, un: 8.70 }];
+  const faixaDe = (cx) => FAIXAS.slice().reverse().find((f) => cx >= f.min) || FAIXAS[0];
+
+  // preço por unidade: fixo da loja, se houver; senão a faixa de volume. O desconto da loja entra por cima.
+  function precoUnidade(cx, cond) {
+    const c = cond || {};
+    const base = num(c.preco_unidade, null) || faixaDe(cx).un;
+    return r2(base * (1 - num(c.desconto_pct, 0) / 100));
+  }
+  const precoDisplay = (cx, cond, unidades) => r2(precoUnidade(cx, cond) * (unidades || UNIDADES_DISPLAY));
+
+  // nº de boletos: fixo da loja, se houver; senão pelo valor do pedido
+  const parcelasPolitica = (t) => (t <= 1000 ? 1 : t <= 3000 ? 3 : t <= 6000 ? 4 : t <= 9000 ? 5 : 6);
+  const parcelasBoleto = (t, cond) => num((cond || {}).boleto_parcelas, null) || parcelasPolitica(t);
+  // vencimentos em dias: o 1º prazo da loja (padrão 7) e depois de 7 em 7
+  function diasBoleto(t, cond) {
+    const ini = num((cond || {}).boleto_primeiro_dias, 7);
+    return Array.from({ length: parcelasBoleto(t, cond) }, (_, k) => ini + 7 * k);
+  }
+  function dividir(total, n) {
+    const base = Math.floor((total / n) * 100 + 1e-6) / 100;
+    const v = Array.from({ length: n }, () => base);
+    v[n - 1] = r2(total - base * (n - 1));
+    return v;
+  }
+  const minCIF = (uf) => (['SP', 'PR'].includes(String(uf || '').toUpperCase()) ? 2 : 4);
+  // frete por conta da Bëlvor? ajuste do admin no pedido > condição da loja > política (coleta é sempre da loja)
+  function freteCIF(envio, cx, uf, cond, forcado) {
+    const f = forcado || ((cond || {}).frete !== 'politica' ? (cond || {}).frete : null);
+    if (forcado) return forcado === 'CIF';
+    if (envio === 'coleta') return false;
+    return f ? f === 'CIF' : cx >= minCIF(uf);
+  }
+  function formas(cond) {
+    const c = cond || {};
+    return {
+      pix: { ok: c.pix_ok !== false, motivo: 'Pix não está liberado para a sua loja.' },
+      cartao: { ok: c.cartao_ok !== false, motivo: 'Cartão não está liberado para a sua loja.', max: num(c.cartao_parcelas, 2) },
+      boleto: { ok: c.boleto_ok !== false, motivo: c.boleto_motivo || 'Boleto não está liberado para a sua loja.' },
+    };
+  }
+  // valores de um pedido. pag = { forma: 'pix'|'cartao'|'boleto', parcelas }
+  function calcular(caixas, cond, pag) {
+    const un = precoUnidade(caixas, cond), display = precoDisplay(caixas, cond);
+    const subtotal = r2(caixas * DISPLAYS_POR_MASTER * display);
+    const forma = (pag || {}).forma;
+    const pct = num((cond || {}).pix_desconto, 3);
+    const desconto = forma === 'pix' ? r2(subtotal * pct / 100) : 0;
+    const total = r2(subtotal - desconto);
+    const dias = forma === 'boleto' ? diasBoleto(subtotal, cond) : null;
+    const parcelas = forma === 'boleto' ? dias.length : forma === 'cartao' ? Math.max(1, Math.floor(num((pag || {}).parcelas, 1))) : 1;
+    return { caixas, un, display, caixa: r2(display * DISPLAYS_POR_MASTER), unidades: caixas * 48, subtotal, desconto, total, parcelas, dias, valores: dividir(total, parcelas), pix_pct: pct };
+  }
+  g.BelvorPolitica = { r2, DISPLAYS_POR_MASTER, UNIDADES_DISPLAY, FAIXAS, faixaDe, precoUnidade, precoDisplay, parcelasBoleto, diasBoleto, dividir, minCIF, freteCIF, formas, calcular };
+})(globalThis);

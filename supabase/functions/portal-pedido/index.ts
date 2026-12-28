@@ -8,8 +8,8 @@
 //   { acao: "cancelar", pedido_id, motivo? } → admin: cancela fatura(s) Vindi e pedido no Bling
 //   { acao: "fila" }                   → serviço (belvor-sync) ou admin
 import {
-  aplicarFatura, admin, CARTAO_MAX_PARCELAS, cancelarFatura, cancelarPedidoBling, CORS, criarFatura, DISPLAYS_POR_MASTER,
-  ehBoleto, emailDoPortal, enviarBling, ENVIOS, freteCIF, json, parcelasBoleto, PIX_DESCONTO, precoUnidade, tokenDe,
+  aplicarFatura, admin, cancelarFatura, cancelarPedidoBling, CORS, criarFatura, DISPLAYS_POR_MASTER,
+  ehBoleto, emailDoPortal, enviarBling, ENVIOS, json, politica, tokenDe,
   vindiConfigurada, vindiFatura,
 } from "../_shared/core.ts";
 
@@ -25,8 +25,6 @@ async function quemChama(req: Request) {
   const { data: ehAdmin } = await sb.rpc("portal_admin_email", { p_email: email });
   return { servico: false, email, admin: !!ehAdmin };
 }
-
-const r2 = (v: number) => Math.round(v * 100) / 100;
 
 // De quem é a compra: admin escolhe a loja (contato_id do Bling); conta de loja compra para a própria loja
 async function compradorDe(email: string, ehAdmin: boolean, corpo: any) {
@@ -71,40 +69,37 @@ async function criar(email: string, ehAdmin: boolean, corpo: any) {
   const prods = (ativos ?? []).filter((p: any) => pedidos.has(p.produto_id));
   if (prods.length !== pedidos.size) return json({ erro: "Algum produto não está mais disponível. Atualize a página." }, 400);
 
-  // 1º pedido: caixa master mista, 1 display de cada sabor por caixa
-  if (cond?.primeiro_pedido && (ativos ?? []).some((p: any) => (pedidos.get(p.produto_id) ?? 0) !== caixas)) {
+  if (cond?.situacao === "bloqueado") return json({ erro: "Os pedidos desta loja estão bloqueados. Fale com o comercial da Bëlvor." }, 403);
+  const minimo = Number(cond?.minimo_caixas ?? 1);
+  if (caixas < minimo) return json({ erro: `O pedido mínimo da sua loja é de ${minimo} caixas master.` }, 400);
+
+  // 1º pedido: caixa master mista, 1 display de cada sabor por caixa (a menos que a loja esteja dispensada)
+  if (cond?.mista && (ativos ?? []).some((p: any) => (pedidos.get(p.produto_id) ?? 0) !== caixas)) {
     return json({ erro: "No primeiro pedido cada caixa master vai mista, com 1 display de cada sabor." }, 400);
   }
 
-  // preço da faixa de volume, igual para todas as unidades do pedido
-  const un = precoUnidade(caixas);
-  const itens = prods.map((p: any) => ({
-    produto_id: p.produto_id, codigo: p.codigo, nome: p.nome, quantidade: pedidos.get(p.produto_id)!,
-    preco: r2(un * Number(p.unidades || 12)),
-  }));
-  const subtotal = r2(itens.reduce((s, i) => s + i.quantidade * i.preco, 0));
-
   const pagamento = String(corpo?.pagamento ?? "");
-  let parcelas = 1, desconto = 0;
-  if (pagamento === "pix") desconto = r2(subtotal * PIX_DESCONTO);
-  else if (pagamento === "cartao") {
-    parcelas = Math.floor(Number(corpo?.parcelas) || 1);
-    if (parcelas < 1 || parcelas > CARTAO_MAX_PARCELAS) return json({ erro: `Cartão: até ${CARTAO_MAX_PARCELAS} parcelas.` }, 400);
-  } else if (pagamento === "boleto") {
-    if (!cond?.boleto_ok) return json({ erro: cond?.boleto_motivo ?? "Boleto não disponível para sua loja." }, 400);
-    parcelas = parcelasBoleto(subtotal);
-  } else return json({ erro: "Escolha a forma de pagamento." }, 400);
-  const total = r2(subtotal - desconto);
+  const forma = politica.formas(cond)[pagamento];
+  if (!forma) return json({ erro: "Escolha a forma de pagamento." }, 400);
+  if (!forma.ok) return json({ erro: forma.motivo }, 400);
+  if (pagamento === "cartao" && !(Number(corpo?.parcelas ?? 1) >= 1 && Number(corpo?.parcelas ?? 1) <= forma.max)) {
+    return json({ erro: `Cartão: até ${forma.max} parcelas.` }, 400);
+  }
+  // preço, desconto e prazos: política + condições da loja (politica.js)
+  const c = politica.calcular(caixas, cond, { forma: pagamento, parcelas: corpo?.parcelas });
+  const itens = prods.map((p: any) => ({
+    produto_id: p.produto_id, codigo: p.codigo, nome: p.nome, quantidade: pedidos.get(p.produto_id)!, preco: c.display,
+  }));
 
   // envio: Mandaê Econômico (padrão), Mandaê Rápido ou coleta pela transportadora da loja
   const envio = ENVIOS[String(corpo?.envio ?? "")] ? String(corpo.envio) : "mandae_economico";
-  // frete por conta: pela política (mínimo de caixas por UF); coleta é sempre da loja; admin pode mudar (negociação)
-  let cif = envio !== "coleta" && freteCIF(cond?.uf ?? null, caixas);
-  if (ehAdmin && (corpo?.frete === "CIF" || corpo?.frete === "FOB")) cif = corpo.frete === "CIF";
+  // frete por conta: ajuste do admin no pedido > condição da loja > política; coleta é sempre da loja
+  const forcado = ehAdmin && (corpo?.frete === "CIF" || corpo?.frete === "FOB") ? corpo.frete : null;
+  const cif = politica.freteCIF(envio, caixas, cond?.uf ?? null, cond, forcado);
 
   const { data: ped, error } = await sb.from("portal_pedidos").insert({
-    email: u.email, feito_por: u.feito_por, contato_id: u.contato_id, plano: pagamento, parcelas, total, subtotal, desconto,
-    caixas_master: caixas, preco_unidade: un, envio, frete: cif ? "CIF" : "FOB",
+    email: u.email, feito_por: u.feito_por, contato_id: u.contato_id, plano: pagamento, parcelas: c.parcelas, boleto_dias: c.dias,
+    total: c.total, subtotal: c.subtotal, desconto: c.desconto, caixas_master: caixas, preco_unidade: c.un, envio, frete: cif ? "CIF" : "FOB",
     observacao: String(corpo?.observacao ?? "").slice(0, 500) || null,
   }).select().single();
   if (error) return json({ erro: "Não consegui registrar o pedido: " + error.message }, 500);

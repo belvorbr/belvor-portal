@@ -13,28 +13,11 @@ const BLING_TOKEN_IDADE_MAX_MS = (5 * 60 + 40) * 60 * 1000;
 // Para lojas a Bëlvor vende só caixa master: 4 displays (sabores à escolha da loja)
 export const DISPLAYS_POR_MASTER = 4;
 
-// ---------------------------------------------------------------- Política comercial B2B
-// Preço por unidade conforme o total de caixas master do pedido (vale para todas as unidades)
-export const FAIXAS = [
-  { min: 10, unidade: 8.70 }, { min: 7, unidade: 9.00 }, { min: 4, unidade: 9.60 }, { min: 1, unidade: 9.90 },
-];
-export const precoUnidade = (caixas: number) => (FAIXAS.find((f) => caixas >= f.min) ?? FAIXAS[FAIXAS.length - 1]).unidade;
-export const PIX_DESCONTO = 0.03; // Pix antecipado: 3% sobre a mercadoria
-export const CARTAO_MAX_PARCELAS = 2;
-// Boleto (desde 1 caixa master; bloqueado só com boleto vencido): nº de parcelas pelo valor, vencendo a cada 7 dias
-export function parcelasBoleto(total: number) {
-  return total <= 1000 ? 1 : total <= 3000 ? 3 : total <= 6000 ? 4 : total <= 9000 ? 5 : 6;
-}
-// Divide o valor em n parcelas (os centavos que sobram vão na última)
-export function dividir(total: number, n: number) {
-  const base = Math.floor((total / n) * 100) / 100;
-  const v = Array.from({ length: n }, () => base);
-  v[n - 1] = Number((total - base * (n - 1)).toFixed(2));
-  return v;
-}
-// Frete CIF (pago pela Bëlvor): SP e PR a partir de 2 caixas; demais estados e DF a partir de 4
-export const freteCIF = (uf: string | null, caixas: number) =>
-  caixas >= (["SP", "PR"].includes(String(uf ?? "").toUpperCase()) ? 2 : 4);
+import "../../../politica.js";
+
+// Política comercial e condições por loja: arquivo único politica.js, o mesmo que o site usa
+export const politica = (globalThis as any).BelvorPolitica;
+const dividir = politica.dividir;
 export const ehBoleto = (plano: string) => String(plano ?? "").startsWith("boleto");
 
 // Envio: Mandaê (transportadora no Bling, serviço Econômico ou Rápido) ou coleta pela transportadora da loja
@@ -259,7 +242,7 @@ export async function criarFatura(sb: SupabaseClient, u: any, pedido: any, itens
   };
   try {
     for (let k = 0; k < n; k++) {
-      const venc = hojeBR(7 * (k + 1));
+      const venc = hojeBR(Number(pedido.boleto_dias?.[k] ?? 7 * (k + 1)));
       const bill = await umaFatura({
         ...base, code: n > 1 ? `portal-${pedido.id}-${k + 1}` : `portal-${pedido.id}`, due_at: venc,
         bill_items: [{ product_id: produto, amount: valores[k], description: `Pedido portal #${pedido.id} · parcela ${k + 1}/${n}` }],
