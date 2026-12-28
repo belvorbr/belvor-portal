@@ -78,61 +78,6 @@ async function criarNoBling(id: number): Promise<number> {
   const novo = await bling("POST", "/contatos", {
     nome: c.razao, fantasia: c.fantasia ?? undefined, tipo: c.documento.length === 14 ? "J" : "F", numeroDocumento: c.documento, situacao: "A",
     indicadorIe: ie ? 1 : isento ? 2 : 9, ie: ie || undefined, email: c.email, celular: c.telefone,
-    endereco: { geral: { endereco: c.endereco, numero: c.numero, complemento: c.complemento ?? "", bairro: c.bairro, cep: c.cep.replace(/^(\d{2})(\d{3})(\d{3})$/, "$1.$2-$3"), municipio: c.municipio, uf: c.uf } },
-  });
-  const contato = Number(novo?.data?.id);
-  if (!contato) throw new Error("O Bling não devolveu o cliente criado. Confira no Bling antes de tentar de novo.");
-  // a sincronização traz o contato depois; grava já o essencial para o portal usar
-  await sb.from("contatos").upsert({ id: contato, nome: c.razao, numero_documento: c.documento, situacao: "A", celular: c.telefone, uf: c.uf, municipio: c.municipio, atualizado_em: new Date().toISOString() }, { onConflict: "id" });
-  return contato;
-}
-
-// Rotina diária: clientes PDV novos entram no portal, e o e-mail vem do cadastro do Bling
-async function importarClientes() {
-  const { data: novos } = await sb.rpc("portal_clientes_do_historico");
-  const { data: lista } = await sb.from("portal_clientes").select("contato_id").order("email_conferido_em", { nullsFirst: true }).limit(60);
-  let com = 0, sem = 0; const erros: string[] = [];
-  for (const k of lista ?? []) {
-    try {
-      const d = (await bling("GET", `/contatos/${k.contato_id}`))?.data ?? {};
-      const email = String(d.email || d.emailNotaFiscal || "").split(/[;,\s]+/)[0].trim().toLowerCase() || null;
-      await sb.from("portal_clientes").update({ email_bling: email, email_conferido_em: new Date().toISOString() }).eq("contato_id", k.contato_id);
-      email ? com++ : sem++;
-    } catch (e) { erros.push(`${k.contato_id}: ${(e as Error).message}`.slice(0, 120)); if (erros.length > 4) break; }
-    await pausa(380);
-  }
-  return { novos, com_email: com, sem_email: sem, erros };
-}
-
-// ---------------------------------------------------------------- Bling (app Portal B2B Bëlvor)
-const pausa = (ms: number) => new Promise((f) => setTimeout(f, ms));
-async function bling(metodo: string, caminho: string, corpo?: unknown) {
-  const { data: t } = await sb.from("bling_auth_portal").select("access_token, atualizado_em").eq("id", 1).maybeSingle();
-  if (!t?.access_token || Date.now() - new Date(t.atualizado_em).getTime() > 340 * 60000) throw new Error("O acesso ao Bling está renovando. Tente de novo em alguns minutos.");
-  for (let i = 0; ; i++) {
-    const r = await fetch("https://api.bling.com.br/Api/v3" + caminho, {
-      method: metodo, headers: { Authorization: `Bearer ${t.access_token}`, "Content-Type": "application/json", Accept: "application/json" },
-      body: corpo ? JSON.stringify(corpo) : undefined,
-    });
-    if (r.status === 429 && i < 4) { await pausa(1200); continue; }
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(`Bling ${r.status}: ${j?.error?.description ?? j?.error?.message ?? ""} ${(j?.error?.fields ?? []).map((f: any) => f.msg).join("; ")}`.trim());
-    return j;
-  }
-}
-
-// Aprovação de cliente novo: cria o contato no Bling com os dados do cadastro e devolve o id
-async function criarNoBling(id: number): Promise<number> {
-  const { data: c } = await sb.from("portal_cadastros").select("*").eq("id", id).eq("situacao", "pendente").maybeSingle();
-  if (!c) throw new Error("Cadastro não está pendente.");
-  const jaTem = (await bling("GET", `/contatos?limite=5&numeroDocumento=${c.documento}`))?.data ?? [];
-  const igual = jaTem.find((x: any) => String(x.numeroDocumento ?? "").replace(/\D/g, "") === c.documento);
-  if (igual) throw new Error(`Este CNPJ/CPF já é o cliente "${igual.nome}" no Bling. Escolha ligar ao cliente existente.`);
-  const isento = /isent/i.test(c.ie ?? "");
-  const ie = isento ? "" : String(c.ie ?? "").replace(/[^0-9A-Za-z]/g, "");
-  const novo = await bling("POST", "/contatos", {
-    nome: c.razao, fantasia: c.fantasia ?? undefined, tipo: c.documento.length === 14 ? "J" : "F", numeroDocumento: c.documento, situacao: "A",
-    indicadorIe: ie ? 1 : isento ? 2 : 9, ie: ie || undefined, email: c.email, celular: c.telefone,
     endereco: { geral: { endereco: c.endereco, numero: c.numero, complemento: c.complemento ?? "", bairro: c.bairro,
       cep: c.cep.replace(/^(\d{2})(\d{3})(\d{3})$/, "$1.$2-$3"), municipio: c.municipio, uf: c.uf } },
   });
