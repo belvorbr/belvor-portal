@@ -70,7 +70,7 @@
   /* ---------- explicações (ⓘ) ---------- */
   const INFO = {
     preco_display: ['Preço do display', 'Preço por unidade da sua faixa de volume × 12 unidades. Muda conforme o total de caixas master do pedido; é o valor que entra no pedido de venda do Bling.'],
-    preco_unidade: ['Preço por unidade', 'Preço da faixa de volume em que o pedido está. Vale para todas as unidades do pedido, em qualquer combinação de sabores. Preço sugerido ao consumidor: R$ 16,90.'],
+    preco_unidade: ['Preço por unidade', 'Preço da faixa de volume em que o pedido está. Vale para todas as unidades do pedido, em qualquer combinação de sabores. Preço sugerido ao consumidor: de R$ 16,90 a R$ 21,90.'],
     faixas: ['Faixas de preço', '1 a 3 caixas master: R$ 9,90 por unidade (R$ 475,20 a caixa). 4 a 6: R$ 9,60 (R$ 460,80). 7 a 9: R$ 9,00 (R$ 432,00). 10 ou mais: R$ 8,70 (R$ 417,60). Todas as caixas do pedido contam para a faixa.'],
     total: ['Total do pedido', 'Subtotal = caixas master × 48 unidades × preço por unidade da faixa. No Pix antecipado sai o desconto sobre a mercadoria (3% pela política). Frete não incluído: veja a nota de frete abaixo do total.'],
     master: ['Caixa master', 'A Bëlvor vende para lojas só em caixa master: 4 displays de 12 unidades (48 unidades). Pedido mínimo: 1 caixa. Escolha quantas caixas quer e depois monte os sabores.'],
@@ -87,8 +87,10 @@
     comprar_para: ['Pedido em nome de uma loja', 'Para administradores: escolha o cliente do Bling e monte o pedido como se fosse a loja. Valem as condições dela (faixa de preço, 1º pedido com caixa mista, boleto bloqueado se houver boleto vencido). A cobrança sai no nome da loja e o pedido entra no Bling com "feito por" e o seu e-mail.'],
     plano: ['Forma de pagamento', 'As formas, os prazos e os descontos são os liberados para a sua loja. Pix: o pedido segue quando o Pix cai. Cartão: pela página segura de pagamento. Boleto: pela política, o número de boletos depende do valor (até R$ 1.000: 1 boleto em 7 dias; até R$ 3.000: 3 boletos, 7/14/21 dias; até R$ 6.000: 4; até R$ 9.000: 5; acima: 6, sempre de 7 em 7 dias). Com boleto vencido em aberto, o boleto fica bloqueado até a quitação.'],
     frete: ['Frete', 'Pela política comercial, o frete é pago pela Bëlvor (CIF) a partir de 2 caixas master para SP e PR e de 4 caixas para os demais estados e DF. Abaixo disso é por conta da loja (FOB): enviamos pela Mandaê e o comercial informa o valor, ou a loja manda a própria transportadora buscar no CD. Em pedidos CIF a entrega é combinada com o comercial. O admin pode mudar CIF/FOB quando houver negociação.'],
-    orcamento: ['Orçamento', 'Simulação do pedido para mostrar ou mandar ao ponto de venda: preço da faixa, formas de pagamento com parcelas, envio e frete, preço conforme o volume, potencial de revenda e condições gerais. O PDF sai pela janela de impressão (Salvar como PDF). Nada é gravado no Bling nem no portal.'],
-    revenda: ['Revenda', 'Preço de venda ao consumidor entre R$ 15,90 e R$ 19,90, conforme o ponto e o público. Ganho por unidade = preço de venda − custo da faixa. Margem bruta = ganho ÷ preço de venda. Markup = ganho ÷ custo. Ganho no pedido = ganho por unidade × unidades do pedido. Sem tributos, frete, perdas e despesas.'],
+    orcamento: ['Orçamento', 'Simulação do pedido para mostrar ou mandar ao ponto de venda. O PDF sai pela janela de impressão (Salvar como PDF). Nada é gravado no Bling nem no portal.'],
+    orc_modo: ['Preço e condições', 'Seguir política comercial: preço pela quantidade de caixas, 3% no Pix, cartão em até 2x, boletos pelo valor do pedido e frete pelo mínimo de caixas; se você escolher um cliente do Bling, valem as condições da ficha dele. Dados manuais: você digita o que foi negociado, só para este orçamento. Para o cliente comprar pelo portal nessas condições, salve também na ficha dele, em Clientes.'],
+    orc_dif: ['Diferença para a política', 'Total deste orçamento menos o total do mesmo pedido pela política comercial, ou pela ficha do cliente escolhido. Só você vê: não sai no PDF.'],
+    revenda: ['Revenda', 'Preço de venda ao consumidor entre R$ 16,90 e R$ 21,90, conforme o ponto e o público. Ganho por unidade = preço de venda − preço de compra. Margem bruta = ganho ÷ preço de venda. Ganho no pedido = ganho por unidade × unidades do pedido. Antes de impostos, frete, perdas e despesas.'],
     envio: ['Envio', 'Mandaê Econômico: padrão. Mandaê Rápido: entrega expressa; a diferença de frete é informada antes da confirmação. Coleta: a loja contrata uma distribuidora ou transportadora para buscar no CD da Cadência Logística, em Barueri/SP (não há retirada no balcão). No pedido de venda do Bling a Mandaê entra como transportadora com o serviço escolhido.'],
     portal: ['Pedidos feitos no portal', 'Cada pedido que você fechou aqui, com a forma de pagamento, a situação e o número do pedido no nosso sistema quando ele já foi registrado.'],
     bling: ['Todos os pedidos e notas fiscais', 'Todos os pedidos de venda da sua loja no sistema da Bëlvor (Bling), inclusive os feitos fora do portal, com a nota fiscal quando já emitida. Atualiza 3 vezes por dia.'],
@@ -924,8 +926,8 @@
 
   /* ---------- orçamento (admin): simulação do pedido + PDF para o ponto de venda ---------- */
   const UFS = ['AC', 'AL', 'AM', 'AP', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MG', 'MS', 'MT', 'PA', 'PB', 'PE', 'PI', 'PR', 'RJ', 'RN', 'RO', 'RR', 'RS', 'SC', 'SE', 'SP', 'TO'];
-  const PRECOS_VENDA = [15.9, 16.9, 17.9, 18.9, 19.9];
-  const orc = { iniciado: false, prods: [], qtd: {}, caixas: 1, envio: 'mandae_economico', loja: null };
+  const PRECOS_VENDA = [16.9, 17.9, 18.9, 19.9, 20.9, 21.9];
+  const orc = { iniciado: false, modo: 'politica', mexido: false, prods: [], qtd: {}, caixas: 1, envio: 'mandae_economico', loja: null };
   const orcAlvo = () => orc.caixas * DISPLAYS_POR_MASTER;
   const orcEscolhidos = () => Object.values(orc.qtd).reduce((s, q) => s + (q || 0), 0);
   const orcUF = () => (orc.loja && orc.loja.condicoes && orc.loja.condicoes.uf) || $('#orc-uf').value || '';
@@ -939,6 +941,8 @@
     orc.iniciado = true;
     const uf = $('#orc-uf'); uf.append(el('option', null, '—')); uf.firstChild.value = '';
     UFS.forEach((u) => { const o = el('option', null, u); o.value = u; uf.append(o); });
+    Object.entries(ENVIOS).forEach(([v, [nome]]) => { const o = el('option', null, nome); o.value = v; $('#orc-envio').append(o); });
+    for (let k = 0; k <= 12; k++) { const o = el('option', null, k === 0 ? 'Sem cartão' : k === 1 ? 'À vista' : `${k}x`); o.value = k; CM.cartao.append(o); }
     const r = await api('catalogo');
     orc.prods = r.data || [];
     orcMisto();
@@ -950,31 +954,65 @@
     orc.prods.forEach((p, i) => { orc.qtd[p.produto_id] = Math.floor(orcAlvo() / orc.prods.length) + (i < orcAlvo() % orc.prods.length ? 1 : 0); });
   }
 
-  // tudo o que o orçamento mostra, calculado pela política comercial
-  function orcCalcular() {
-    const f = faixaDe(orc.caixas), cd = orcCond(), fs = P.formas(cd);
-    const px = P.calcular(orc.caixas, cd, { forma: 'pix' }), bo = P.calcular(orc.caixas, cd, { forma: 'boleto' });
-    const { un, display, caixa, unidades } = px, total = px.subtotal, pix = px.total;
-    const boletos = bo.valores.map((v, k) => ({ n: k + 1, venc: maisDias(bo.dias[k]), valor: v }));
-    const forcado = $('#orc-frete').value;
-    const cif = freteEhCIF(orc.envio, orc.caixas, orcUF(), forcado, cd);
-    const pv = Number($('#orc-pv').value);
-    return { f, un, display, caixa, unidades, total, pix, pixPct: px.pix_pct, fs, cd, boletos, cif, forcado, pv };
+  // dois modos: 'politica' (política comercial + condições da ficha do cliente) e 'manual' (negociação digitada)
+  const FM = $('#orc-manual'), CM = FM.elements;
+  const lerDias = (t) => {
+    const s = String(t || '').trim(); if (!s) return [];
+    const d = s.split(/[^\d]+/).filter(Boolean).map(Number);
+    return d.length && d.length <= 12 && /^[\d\s/,;.e-]+$/i.test(s) && d.every((x, i) => x >= 1 && x <= 365 && (!i || x > d[i - 1])) ? d : null;
+  };
+  function orcErroManual() {
+    if (orc.modo !== 'manual') return '';
+    if (!CM.un.value || !CM.un.checkValidity()) return 'Informe o preço por unidade.';
+    if (!CM.pix.value || !CM.pix.checkValidity()) return 'O desconto do Pix vai de 0 a 60%.';
+    if (!lerDias(CM.dias.value)) return 'Escreva os vencimentos em dias, em ordem crescente. Exemplo: 30/60/90.';
+    return '';
   }
+  function orcMudaModo(modo) {
+    if (modo === 'manual' && !orc.mexido) { // começa com os números da política, para só ajustar o que mudou
+      const c = orcCalcular();
+      CM.un.value = c.un.toFixed(2); CM.pix.value = c.fs.pix.ok ? c.pixPct : 0; CM.cartao.value = c.fs.cartao.ok ? c.fs.cartao.max : 0;
+      CM.dias.value = c.boletos.map((b) => b.dias).join('/');
+    }
+    if (modo === 'manual' && !$('#orc-frete').value) $('#orc-frete').value = orcCalcular().cif ? 'CIF' : 'FOB';
+    if (modo === 'politica') $('#orc-frete').value = '';
+    $('#orc-frete').options[0].hidden = $('#orc-frete').options[0].disabled = modo === 'manual';
+    orc.modo = modo; orcDesenhar();
+  }
+
+  function orcCalcular() {
+    const manual = orc.modo === 'manual', dias = manual ? lerDias(CM.dias.value) || [] : null;
+    const cd = manual ? { preco_unidade: Number(CM.un.value) || null, pix_desconto: Number(CM.pix.value) || 0, cartao_ok: CM.cartao.value !== '0', cartao_parcelas: Number(CM.cartao.value) || 1, boleto_ok: dias.length > 0, frete: 'politica' } : orcCond();
+    const fs = P.formas(cd);
+    const px = P.calcular(orc.caixas, cd, { forma: 'pix' }), total = px.subtotal;
+    const bo = P.calcular(orc.caixas, cd, { forma: 'boleto' });
+    const ds = manual ? dias : fs.boleto.ok ? bo.dias : [];
+    const boletos = (ds.length ? P.dividir(total, ds.length) : []).map((v, k) => ({ dias: ds[k], valor: v }));
+    const cif = freteEhCIF(orc.envio, orc.caixas, orcUF(), $('#orc-frete').value, cd);
+    return { un: px.un, display: px.display, caixa: px.caixa, unidades: px.unidades, total, pix: px.total, pixPct: px.pix_pct, fs, boletos, cif, pv: Number($('#orc-pv').value) };
+  }
+  // "3x de R$ 100,00"; se a última parcela tiver centavos a mais, mostra as duas contas
+  function parcelasTxt(vs) {
+    const n = vs.length, u = vs[n - 1];
+    if (n === 1) return brl(u);
+    return vs[0] === u ? `${n}x de ${brl(u)}` : `${n - 1}x de ${brl(vs[0])} + 1x de ${brl(u)}`;
+  }
+  const boletoRot = (c) => `Boleto em ${c.boletos.map((b) => b.dias).join('/')} dias`;
+  const cartaoTxt = (c) => parcelasTxt(P.dividir(c.total, c.fs.cartao.max));
 
   function orcDesenhar() {
     $('#orc-caixas').value = orc.caixas;
-    const c = orcCalcular();
-    // faixas
-    const fx = $('#orc-faixas'); fx.innerHTML = '';
-    for (const x of FAIXAS) fx.append(el('span', x === c.f ? 'atual' : '', `${x.max ? `${x.min}–${x.max}` : `${x.min}+`} cx · ${brl(P.precoUnidade(x.min, c.cd))}/un`));
-    $('#orc-caixa-preco').textContent = `${brl(c.caixa)} por caixa master · ${brl(c.un)}/un`;
+    const c = orcCalcular(), manual = orc.modo === 'manual', cond = orcCond();
+    document.querySelectorAll('[data-modo]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.modo === orc.modo));
+    FM.hidden = !manual;
+    $('#orc-modo-txt').textContent = manual ? 'Digite o que foi negociado. Vale só para este orçamento.'
+      : `${brl(c.un)} por unidade. ${orc.loja ? 'Usa as condições da ficha deste cliente.' : 'Preço e prazos pelo tamanho do pedido.'}`;
     // sabores
     const box = $('#orc-sabores'); box.innerHTML = '';
     for (const p of orc.prods) {
       const linha = el('div', 'orc-sabor');
       if (p.imagem_url) { const im = el('img'); im.src = p.imagem_url; im.alt = ''; linha.append(im); }
-      const inp = el('input'); inp.type = 'number'; inp.min = 0; inp.max = 200; inp.value = orc.qtd[p.produto_id] || 0;
+      const inp = el('input'); inp.type = 'number'; inp.min = 0; inp.max = 2000; inp.value = orc.qtd[p.produto_id] || 0;
       inp.setAttribute('aria-label', 'Displays de ' + p.nome);
       inp.onchange = () => { orc.qtd[p.produto_id] = Math.max(0, Math.floor(Number(inp.value) || 0)); orcDesenhar(); };
       linha.append(el('span', null, p.nome), inp);
@@ -982,27 +1020,31 @@
     }
     const n = orcEscolhidos();
     const ct = $('#orc-contador'); ct.textContent = `${n} de ${orcAlvo()} displays`; ct.classList.toggle('ok', n === orcAlvo());
-    desenharEnvios($('#orc-envios'), orc.envio, (v) => { orc.envio = v; orcDesenhar(); });
     $('#orc-pv-txt').textContent = `${brl(c.pv)} por unidade · ganho de ${brl(c.pv - c.un)} por unidade · margem bruta ${pct((c.pv - c.un) / c.pv)}`;
     // resumo lateral
+    const erro = orcErroManual() || (n === orcAlvo() ? '' : `Os sabores somam ${n} displays; ${orc.caixas} caixa(s) levam ${orcAlvo()}.`);
     const res = $('#orc-resumo'); res.innerHTML = '';
-    const linha = (a, b, cls) => { const d = el('div', 'cl' + (cls ? ' ' + cls : '')); d.append(el('span', null, a), el('span', null, b)); res.append(d); };
-    linha(`${orc.caixas} caixa${orc.caixas > 1 ? 's' : ''} master`, `${c.unidades} unidades`);
-    linha('Preço por unidade', brl(c.un));
-    linha('Total', brl(c.total));
-    linha(`No Pix (-${pctTxt(c.pixPct)})`, c.fs.pix.ok ? brl(c.pix) : 'não liberado');
-    linha('Cartão', c.fs.cartao.ok ? `até ${c.fs.cartao.max}x de ${brl(c.total / c.fs.cartao.max)}` : 'não liberado');
-    linha('Boleto', c.fs.boleto.ok ? `${c.boletos.length}x de ${brl(c.boletos[0].valor)}` : 'não liberado');
-    res.append(el('p', 'nota', `Envio: ${ENVIOS[orc.envio][0]}. ${textoFrete(orc.envio, c.cif, orc.caixas, orcUF(), !!c.forcado)}`));
-    const cond = orcCond();
-    if (cond.vencidos_qtd > 0) res.append(el('p', 'msg erro', `Este cliente tem ${cond.vencidos_qtd} boleto(s) vencido(s): boleto bloqueado até a quitação.`));
-    if (cond.mista) res.append(el('p', 'nota', 'Primeiro pedido: cada caixa master vai mista, com 1 display de cada sabor.'));
-    $('#orc-msg').textContent = n === orcAlvo() ? '' : `Os sabores somam ${n} displays; ${orc.caixas} caixa(s) levam ${orcAlvo()}.`;
-    $('#orc-msg').className = 'msg ' + (n === orcAlvo() ? '' : 'erro');
+    const linha = (a, b) => { const d = el('div', 'cl'); d.append(el('span', null, a), el('span', null, b)); res.append(d); };
+    if (!orcErroManual()) {
+      linha(`${orc.caixas} caixa${orc.caixas > 1 ? 's' : ''} master`, `${c.unidades} unidades`);
+      linha('Preço por unidade', brl(c.un));
+      linha('Total', brl(c.total));
+      if (c.fs.pix.ok) linha(c.pixPct ? `Pix (-${pctTxt(c.pixPct)})` : 'Pix', brl(c.pix));
+      if (c.fs.cartao.ok) linha(c.fs.cartao.max > 1 ? `Cartão em até ${c.fs.cartao.max}x` : 'Cartão à vista', cartaoTxt(c));
+      if (c.boletos.length) linha(boletoRot(c), parcelasTxt(c.boletos.map((b) => b.valor)));
+      linha('Frete por conta', c.cif ? 'da Bëlvor' : 'da loja');
+      if (manual) {
+        const pol = P.calcular(orc.caixas, cond, {}), dif = c.total - pol.subtotal;
+        const nt = el('p', 'nota', `Pela política: ${brl(pol.un)} por unidade, total de ${brl(pol.subtotal)}. ${Math.abs(dif) < 0.01 ? 'Sem diferença.' : `Este orçamento está ${brl(Math.abs(dif))} ${dif < 0 ? 'abaixo' : 'acima'}.`} `);
+        nt.append(info('orc_dif')); res.append(nt);
+      }
+    }
+    if (cond.vencidos_qtd > 0) res.append(el('p', 'msg erro', `Este cliente tem ${cond.vencidos_qtd} boleto(s) vencido(s) no Bling.`));
+    $('#orc-msg').textContent = erro; $('#orc-msg').className = 'msg ' + (erro ? 'erro' : '');
   }
 
   function orcMudaCaixas(v) {
-    orc.caixas = Math.max(1, Math.min(50, Math.floor(Number(v) || 1)));
+    orc.caixas = Math.max(1, Math.min(500, Math.floor(Number(v) || 1)));
     orcMisto();
     orcDesenhar();
   }
@@ -1012,6 +1054,10 @@
   $('#orc-misto').addEventListener('click', () => { orcMisto(); orcDesenhar(); });
   ['#orc-frete', '#orc-uf', '#orc-validade'].forEach((s) => $(s).addEventListener('change', orcDesenhar));
   $('#orc-pv').addEventListener('input', orcDesenhar);
+  $('#orc-envio').addEventListener('change', () => { orc.envio = $('#orc-envio').value; orcDesenhar(); });
+  document.querySelectorAll('[data-modo]').forEach((b) => b.addEventListener('click', () => { if (b.dataset.modo !== orc.modo) orcMudaModo(b.dataset.modo); }));
+  FM.addEventListener('input', () => { orc.mexido = true; orcDesenhar(); });
+  FM.addEventListener('submit', (e) => e.preventDefault());
   $('#orc-nome').addEventListener('input', () => { if (orc.loja && $('#orc-nome').value !== orc.loja.nome) { orc.loja = null; $('#orc-cliente-info').textContent = ''; orcDesenhar(); } });
 
   let orcT = null;
@@ -1047,6 +1093,7 @@
   $('#orc-pdf').addEventListener('click', () => {
     const c = orcCalcular();
     const n = orcEscolhidos();
+    if (orcErroManual()) { orcDesenhar(); return; }
     if (n !== orcAlvo()) { $('#orc-msg').textContent = `Ajuste os sabores: ${n} de ${orcAlvo()} displays.`; $('#orc-msg').className = 'msg erro'; return; }
     const agora = new Date();
     const p2 = (v) => String(v).padStart(2, '0');
@@ -1054,7 +1101,6 @@
     const validade = Math.max(1, Number($('#orc-validade').value) || 7);
     const nome = $('#orc-nome').value.trim() || 'Ponto de venda';
     const uf = orcUF();
-    const cond = orcCond();
     const doc = $('#impressao'); doc.innerHTML = '';
     const sec = (titulo) => { const s = el('div', 'bloco'); s.append(el('h2', null, titulo)); doc.append(s); return s; };
     const tabela = (cab, linhas, destaque) => {
@@ -1073,79 +1119,43 @@
     // topo
     const topo = el('div', 'doc-topo');
     const esq = el('div'); const logo = el('img'); logo.src = 'logo-branco.svg'; logo.alt = 'Bëlvor';
-    esq.append(logo, el('h1', null, 'Orçamento B2B'));
+    esq.append(logo, el('h1', null, 'Orçamento'));
     const dir = el('div', 'doc-num');
     dir.append(el('div', null, numero), el('div', null, `Emitido em ${dataBR(agora)}`), el('div', null, `Válido até ${dataBR(maisDias(validade))}`));
     topo.append(esq, dir); doc.append(topo);
 
     // cliente
-    const sCli = sec('Ponto de venda');
-    sCli.append(el('p', null, [nome, orc.loja && orc.loja.documento ? `CNPJ/CPF ${orc.loja.documento}` : null,
-      [orc.loja && orc.loja.municipio, uf].filter(Boolean).join(' / ') || null].filter(Boolean).join(' · ')));
+    const quem = [$('#orc-nome').value.trim(), orc.loja && orc.loja.documento ? `CNPJ/CPF ${orc.loja.documento}` : null,
+      [orc.loja && orc.loja.municipio, uf].filter(Boolean).join(' / ') || null].filter(Boolean).join(' · ');
+    if (quem) sec('Ponto de venda').append(el('p', null, quem));
 
     // pedido
     const sPed = sec('Pedido');
     const linhas = orc.prods.filter((p) => (orc.qtd[p.produto_id] || 0) > 0)
-      .map((p) => [p.nome, String(orc.qtd[p.produto_id]), String(orc.qtd[p.produto_id] * 12), brl(c.display), brl(orc.qtd[p.produto_id] * c.display)]);
-    linhas.push(['Total', String(n), String(c.unidades), '', brl(c.total)]);
-    sPed.append(tabela([['Sabor'], ['Displays', 1], ['Unidades', 1], ['Preço do display', 1], ['Subtotal', 1]], linhas, (i) => i === linhas.length - 1 ? 'destaque' : ''));
-    sPed.append(el('p', 'nota', `${orc.caixas} caixa${orc.caixas > 1 ? 's' : ''} master de 4 displays (12 unidades por display, 48 por caixa). ` +
-      `Faixa de ${c.f.max ? `${c.f.min} a ${c.f.max}` : `${c.f.min} ou mais`} caixas: ${brl(c.un)} por unidade, ${brl(c.caixa)} por caixa master.` +
-      (cond.primeiro_pedido ? ' Primeiro pedido: cada caixa vai mista, com 1 display de cada sabor.' : '')));
+      .map((p) => [p.nome, String(orc.qtd[p.produto_id]), String(orc.qtd[p.produto_id] * 12), brl(orc.qtd[p.produto_id] * c.display)]);
+    linhas.push(['Total', String(n), String(c.unidades), brl(c.total)]);
+    sPed.append(tabela([['Sabor'], ['Displays', 1], ['Unidades', 1], ['Valor', 1]], linhas, (i) => i === linhas.length - 1 ? 'destaque' : ''));
+    sPed.append(el('p', 'nota', `${orc.caixas} caixa${orc.caixas > 1 ? 's' : ''} master · ${brl(c.un)} por unidade · ${brl(c.display)} por display de 12 unidades`));
 
-    // pagamento e envio lado a lado
+    // pagamento e entrega lado a lado
     const duas = el('div', 'duas bloco'); doc.append(duas);
-    const pag = el('div'); pag.append(el('h2', null, 'Formas de pagamento'));
-    const lp = [], cm = c.fs.cartao.max;
-    if (c.fs.pix.ok) lp.push([`Pix antecipado${c.pixPct ? ` (${pctTxt(c.pixPct)} de desconto)` : ''}`, brl(c.pix)]);
-    if (c.fs.cartao.ok) { lp.push(['Cartão de crédito à vista', brl(c.total)]); if (cm > 1) lp.push([`Cartão de crédito em ${cm}x`, `${cm}x de ${brl(c.total / cm)}`]); }
-    if (!c.fs.boleto.ok) lp.push(['Boleto', cond.vencidos_qtd > 0 ? 'bloqueado: há boleto vencido em aberto' : 'sob consulta']);
-    else c.boletos.forEach((b) => lp.push([`Boleto ${b.n}/${c.boletos.length} · vence ${dataBR(b.venc)}`, brl(b.valor)]));
+    const pag = el('div'); pag.append(el('h2', null, 'Pagamento'));
+    const lp = [];
+    if (c.fs.pix.ok) lp.push([c.pixPct ? `Pix antecipado (${pctTxt(c.pixPct)} de desconto)` : 'Pix antecipado', brl(c.pix)]);
+    if (c.fs.cartao.ok) lp.push([c.fs.cartao.max > 1 ? `Cartão em até ${c.fs.cartao.max}x` : 'Cartão à vista', cartaoTxt(c)]);
+    if (c.boletos.length) lp.push([boletoRot(c), parcelasTxt(c.boletos.map((b) => b.valor))]);
     pag.append(tabela([['Forma'], ['Valor', 1]], lp));
-    pag.append(el('p', 'nota', 'Boletos com vencimento contado a partir da data do pedido, a cada 7 dias. Desconto do Pix sobre a mercadoria, sem incidir no frete.'));
-    const env = el('div'); env.append(el('h2', null, 'Envio e frete'));
-    env.append(el('p', null, `${ENVIOS[orc.envio][0]}. ${ENVIOS[orc.envio][1]}`));
-    env.append(el('p', null, textoFrete(orc.envio, c.cif, orc.caixas, uf, !!c.forcado)));
-    env.append(el('p', 'nota', `Frete pago pela Bëlvor (CIF) a partir de 2 caixas master para SP e PR e de 4 para os demais estados e DF. Envios saem do CD da Cadência Logística, em Barueri/SP.`));
+    const env = el('div'); env.append(el('h2', null, 'Entrega'));
+    env.append(el('p', null, `${ENVIOS[orc.envio][0]}. Frete por conta ${c.cif ? 'da Bëlvor' : 'da loja'}.`));
     duas.append(pag, env);
-
-    // próximas faixas
-    const sFx = sec('Preço conforme o volume');
-    const lf = FAIXAS.map((x) => {
-      const cx = Math.max(orc.caixas, x.min);
-      const y = P.calcular(x.min, cond, {});
-      return [`${x.max ? `${x.min} a ${x.max}` : `${x.min} ou mais`} caixas`, brl(y.un), brl(y.caixa), `${cx} cx = ${brl(cx * y.caixa)}`];
-    });
-    sFx.append(tabela([['Volume do pedido'], ['Por unidade', 1], ['Caixa master', 1], ['Exemplo', 1]], lf, (i) => FAIXAS[i] === c.f ? 'marcado' : ''));
-    const prox = FAIXAS.find((x) => x.min > orc.caixas);
-    if (prox) sFx.append(el('p', 'nota', cond.preco_unidade ? 'Preço negociado para esta loja, igual em qualquer volume.' : `Com ${prox.min} caixas o preço cai para ${brl(P.precoUnidade(prox.min, cond))} por unidade.`));
 
     // revenda
     const sRev = sec('Potencial de revenda');
-    const lr = PRECOS_VENDA.map((pv) => {
-      const g = pv - c.un;
-      return [brl(pv), brl(g), pct(g / pv), `${pct(g / c.un)} (${(pv / c.un).toFixed(2).replace('.', ',')}x)`, brl(g * c.unidades)];
-    });
-    sRev.append(tabela([['Preço de venda'], ['Ganho por unidade', 1], ['Margem bruta', 1], ['Markup', 1], ['Ganho no pedido', 1]], lr,
-      (i) => Math.abs(PRECOS_VENDA[i] - c.pv) < 0.001 ? 'marcado' : ''));
-    sRev.append(el('p', 'nota', `Preço sugerido ao consumidor: de R$ 15,90 a R$ 19,90 por unidade, conforme o ponto e o público; cada loja define seu preço final. ` +
-      `Custo de ${brl(c.un)} por unidade, antes do desconto do Pix. Margem = (venda − custo) ÷ venda; markup = (venda − custo) ÷ custo. ` +
-      `Não inclui tributos, frete, perdas e despesas: não é lucro líquido.`));
+    const pvs = [...new Set([...PRECOS_VENDA, c.pv])].sort((a, b) => a - b);
+    sRev.append(tabela([['Preço de venda'], ['Ganho por unidade', 1], ['Margem bruta', 1], ['Ganho no pedido', 1]],
+      pvs.map((pv) => [brl(pv), brl(pv - c.un), pct((pv - c.un) / pv), brl((pv - c.un) * c.unidades)]), (i) => pvs[i] === c.pv ? 'marcado' : ''));
+    sRev.append(el('p', 'nota', 'Ganho = preço de venda menos preço de compra, antes de impostos, frete e despesas. Cada loja define o seu preço.'));
 
-    // condições gerais
-    const sCond = sec('Condições gerais');
-    const ul = el('ul');
-    [
-      'Venda em caixas master fechadas de 48 unidades (4 displays de 12, um sabor por display). Pedido mínimo: 1 caixa master.',
-      'Primeiro pedido: caixa mista, com 1 display de cada sabor. Reposições: qualquer combinação de 4 displays completos.',
-      'O preço da faixa vale para todas as unidades do pedido. Disponibilidade sujeita ao estoque; substituições de sabor são combinadas antes do faturamento.',
-      'Validade de 8 meses a partir da fabricação; todo pedido sai com pelo menos 6 meses de validade restante.',
-      'Avarias ou defeitos: avisar a Bëlvor em até 48 horas após a entrega, com fotos e número do lote, e registrar no comprovante de entrega.',
-      'Trocas por vencimento não são aceitas, exceto para produtos entregues com menos de 6 meses de validade.',
-      'Clientes com boleto vencido ficam sem novas compras a prazo até a quitação.',
-      `Orçamento válido por ${validade} dia${validade > 1 ? 's' : ''}; preços e condições conforme a Política Comercial B2B vigente.`,
-    ].forEach((t) => ul.append(el('li', null, t)));
-    sCond.append(ul);
     const obs = $('#orc-obs').value.trim();
     if (obs) { const so = sec('Observações'); so.append(el('p', null, obs)); }
 

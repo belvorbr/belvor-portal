@@ -148,6 +148,8 @@ dialog.ficha { border: 0; padding: 0; margin: 0 0 0 auto; width: min(720px, 100v
 
 /* orçamento (tela) */
 .linha-form { display: grid; gap: 0 14px; align-items: end; } .orc-linha { grid-template-columns: 2fr .8fr .8fr; }
+.orc-blocos { display: grid; gap: 14px; } .orc-blocos h2 { margin-top: 0; }
+.modo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; } .modo button { font: 700 12px/1.3 var(--sans); text-transform: uppercase; letter-spacing: .02em; padding: 13px 14px; border: 1px solid #000; border-radius: 99px; background: #fff; color: #000; cursor: pointer; } .modo button[aria-pressed=true] { background: #000; color: #fff; }
 .orc-sabores { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
 .orc-sabor { display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--g7); border-radius: 10px; padding: 8px 10px; } .orc-sabor img { width: 46px; height: 46px; object-fit: contain; background: #000; border-radius: 6px; } .orc-sabor span { flex: 1; font-size: 14px; } .orc-sabor input { width: 66px; margin: 0; text-align: center; }
 #impressao { display: none; }

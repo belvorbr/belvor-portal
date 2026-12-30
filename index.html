@@ -6,7 +6,7 @@
 <title>Portal PDV · Bëlvor</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="brand-fonts.css">
-<link rel="stylesheet" href="portal.css?v=14">
+<link rel="stylesheet" href="portal.css?v=15">
 </head>
 <body>
 <div class="porta" id="porta">
@@ -190,51 +190,62 @@
   <!-- ORÇAMENTO (admin): simulação do pedido para mostrar no ponto de venda e exportar em PDF -->
   <div class="aba" id="aba-orcamento" hidden>
     <div class="grade-pedido">
-      <div>
+      <div class="orc-blocos">
         <div class="cartao">
-          <h2 style="margin-top:0">Orçamento para o ponto de venda <button type="button" class="info" data-info="orcamento">ⓘ</button></h2>
-          <p class="nota">Simule o pedido e gere um PDF para mostrar ou mandar ao PDV. Nada é gravado no Bling.</p>
+          <h2>Ponto de venda <button type="button" class="info" data-info="orcamento">ⓘ</button></h2>
           <label class="largo">Cliente do Bling (opcional)
             <input type="text" id="orc-busca" placeholder="Nome ou CNPJ (mín. 3 letras)" autocomplete="off">
             <div class="sugestoes" id="orc-sugestoes"></div>
           </label>
           <div class="linha-form orc-linha">
-            <label>Nome do ponto de venda<input type="text" id="orc-nome" placeholder="Ex.: Empório do Centro"></label>
+            <label>Nome no orçamento<input type="text" id="orc-nome" placeholder="Ex.: Empório do Centro"></label>
             <label>UF<select id="orc-uf"></select></label>
             <label>Validade (dias)<input type="number" id="orc-validade" min="1" max="60" value="7"></label>
           </div>
           <p class="nota" id="orc-cliente-info"></p>
         </div>
 
-        <div class="cartao" style="margin-top:14px">
-          <h2 style="margin-top:0">Caixas e sabores</h2>
+        <div class="cartao">
+          <h2>Caixas e sabores</h2>
           <div class="qtd master-qtd">
             <button type="button" id="orc-menos" aria-label="Menos caixas master">−</button>
-            <input type="number" id="orc-caixas" min="1" max="50" value="1" aria-label="Caixas master">
+            <input type="number" id="orc-caixas" min="1" max="500" value="1" aria-label="Caixas master">
             <button type="button" id="orc-mais" aria-label="Mais caixas master">+</button>
-            <span class="nota" id="orc-caixa-preco"></span>
+            <span class="nota">caixas master</span>
           </div>
-          <div class="faixas" id="orc-faixas"></div>
-          <p class="nota" style="margin:12px 0 6px"><span id="orc-contador" class="contador"></span> · <button type="button" class="link" id="orc-misto">1 de cada sabor por caixa</button></p>
+          <p class="nota" style="margin:12px 0 6px"><span id="orc-contador" class="contador"></span> · <button type="button" class="link" id="orc-misto">Dividir por igual</button></p>
           <div class="orc-sabores" id="orc-sabores"></div>
         </div>
 
-        <div class="cartao" style="margin-top:14px">
-          <h2 style="margin-top:0">Envio e frete</h2>
-          <div class="pagamentos" id="orc-envios"></div>
-          <label style="margin:10px 0 0">Frete por conta
-            <select id="orc-frete">
-              <option value="">Pela política comercial</option>
-              <option value="CIF">Bëlvor paga (CIF), negociado</option>
-              <option value="FOB">Loja paga (FOB)</option>
-            </select>
-          </label>
+        <div class="cartao">
+          <h2>Preço e condições <button type="button" class="info" data-info="orc_modo">ⓘ</button></h2>
+          <div class="modo" role="group" aria-label="Como calcular">
+            <button type="button" data-modo="politica" aria-pressed="true">Seguir política comercial</button>
+            <button type="button" data-modo="manual" aria-pressed="false">Dados manuais</button>
+          </div>
+          <p class="nota" id="orc-modo-txt"></p>
+          <form id="orc-manual" class="campos" novalidate hidden>
+            <label class="c3">Preço por unidade (R$)<input type="number" name="un" min="0.01" max="99" step="0.01" required></label>
+            <label class="c3">Desconto no Pix (%)<input type="number" name="pix" min="0" max="60" step="0.5" required></label>
+            <label class="c3">Cartão em até<select name="cartao"></select></label>
+            <label class="c3">Vencimentos do boleto (dias)<input type="text" name="dias" placeholder="Ex.: 30/60/90. Vazio = sem boleto" inputmode="text"></label>
+          </form>
+          <div class="campos">
+            <label class="c3">Envio<select id="orc-envio"></select></label>
+            <label class="c3">Frete por conta
+              <select id="orc-frete">
+                <option value="">Pela política comercial</option>
+                <option value="CIF">Bëlvor</option>
+                <option value="FOB">Loja</option>
+              </select>
+            </label>
+          </div>
         </div>
 
-        <div class="cartao" style="margin-top:14px">
-          <h2 style="margin-top:0">Revenda <button type="button" class="info" data-info="revenda">ⓘ</button></h2>
-          <label>Preço de venda ao consumidor (R$ 15,90 a R$ 19,90, conforme o ponto e o público)
-            <input type="range" id="orc-pv" min="15.9" max="19.9" step="0.1" value="16.9">
+        <div class="cartao">
+          <h2>Revenda <button type="button" class="info" data-info="revenda">ⓘ</button></h2>
+          <label>Preço de venda ao consumidor (R$ 16,90 a R$ 21,90)
+            <input type="range" id="orc-pv" min="16.9" max="21.9" step="0.1" value="16.9">
           </label>
           <p class="nota" id="orc-pv-txt"></p>
           <label class="obs">Observações no orçamento (opcional)<textarea id="orc-obs" rows="2" maxlength="600"></textarea></label>
@@ -245,7 +256,7 @@
         <h2>Resumo</h2>
         <div id="orc-resumo"></div>
         <button type="button" class="botao" id="orc-pdf" style="margin-top:14px">Gerar PDF</button>
-        <p class="nota">Abre a janela de impressão: escolha <strong>Salvar como PDF</strong>.</p>
+        <p class="nota">Na janela que abrir, escolha <strong>Salvar como PDF</strong>.</p>
         <p class="msg" id="orc-msg" role="status"></p>
       </aside>
     </div>
@@ -280,7 +291,7 @@
 <div id="impressao" aria-hidden="true"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="politica.js?v=14"></script>
-<script src="portal.js?v=14"></script>
+<script src="politica.js?v=15"></script>
+<script src="portal.js?v=15"></script>
 </body>
 </html>
