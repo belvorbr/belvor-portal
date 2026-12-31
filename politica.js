@@ -18,11 +18,23 @@
 
   // nº de boletos: fixo da loja, se houver; senão pelo valor do pedido
   const parcelasPolitica = (t) => (t <= 1000 ? 1 : t <= 3000 ? 3 : t <= 6000 ? 4 : t <= 9000 ? 5 : 6);
-  const parcelasBoleto = (t, cond) => num((cond || {}).boleto_parcelas, null) || parcelasPolitica(t);
+  // prazos livres da loja (ex.: 30/60/90) mandam no nº e nos vencimentos dos boletos
+  const diasFixos = (cond) => { const d = (cond || {}).boleto_dias; return Array.isArray(d) && d.length ? d.map(Number) : null; };
+  const parcelasBoleto = (t, cond) => (diasFixos(cond) || []).length || num((cond || {}).boleto_parcelas, null) || parcelasPolitica(t);
   // vencimentos em dias: o 1º prazo da loja (padrão 7) e depois de 7 em 7
   function diasBoleto(t, cond) {
+    const fixos = diasFixos(cond);
+    if (fixos) return fixos;
     const ini = num((cond || {}).boleto_primeiro_dias, 7);
     return Array.from({ length: parcelasBoleto(t, cond) }, (_, k) => ini + 7 * k);
+  }
+  // lê "30/60/90": até 12 prazos, de 1 a 365 dias, em ordem crescente. Vazio = []; inválido = null
+  function lerDias(txt) {
+    const s = String(txt || '').trim();
+    if (!s) return [];
+    if (!/^\d+(\s*[\s/,;-]\s*\d+)*$/.test(s)) return null;
+    const d = s.split(/\D+/).map(Number);
+    return d.length <= 12 && d.every((x, i) => x >= 1 && x <= 365 && (!i || x > d[i - 1])) ? d : null;
   }
   function dividir(total, n) {
     const base = Math.floor((total / n) * 100 + 1e-6) / 100;
@@ -58,5 +70,5 @@
     const parcelas = forma === 'boleto' ? dias.length : forma === 'cartao' ? Math.max(1, Math.floor(num((pag || {}).parcelas, 1))) : 1;
     return { caixas, un, display, caixa: r2(display * DISPLAYS_POR_MASTER), unidades: caixas * 48, subtotal, desconto, total, parcelas, dias, valores: dividir(total, parcelas), pix_pct: pct };
   }
-  g.BelvorPolitica = { r2, DISPLAYS_POR_MASTER, UNIDADES_DISPLAY, FAIXAS, faixaDe, precoUnidade, precoDisplay, parcelasBoleto, diasBoleto, dividir, minCIF, freteCIF, formas, calcular };
+  g.BelvorPolitica = { r2, DISPLAYS_POR_MASTER, UNIDADES_DISPLAY, FAIXAS, faixaDe, precoUnidade, precoDisplay, parcelasBoleto, diasBoleto, lerDias, dividir, minCIF, freteCIF, formas, calcular };
 })(globalThis);
