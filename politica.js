@@ -36,6 +36,15 @@
     const d = s.split(/\D+/).map(Number);
     return d.length <= 12 && d.every((x, i) => x >= 1 && x <= 365 && (!i || x > d[i - 1])) ? d : null;
   }
+  // desconto do Pix: fixo da ficha, se houver; senão acompanha o último vencimento de boleto a que a loja
+  // tem direito neste pedido. Loja sem boleto (ou com boleto bloqueado) fica na 1ª faixa.
+  const FAIXAS_PIX = [{ dias: 1, pct: 2 }, { dias: 30, pct: 3 }, { dias: 60, pct: 4 }, { dias: 90, pct: 5 }];
+  function pixDesconto(t, cond) {
+    const c = cond || {}, fixo = num(c.pix_desconto, null);
+    if (fixo !== null) return fixo;
+    const ultimo = c.boleto_ok === false ? 0 : diasBoleto(t, c).slice(-1)[0];
+    return (FAIXAS_PIX.slice().reverse().find((f) => ultimo >= f.dias) || FAIXAS_PIX[0]).pct;
+  }
   function dividir(total, n) {
     const base = Math.floor((total / n) * 100 + 1e-6) / 100;
     const v = Array.from({ length: n }, () => base);
@@ -63,12 +72,12 @@
     const un = precoUnidade(caixas, cond), display = precoDisplay(caixas, cond);
     const subtotal = r2(caixas * DISPLAYS_POR_MASTER * display);
     const forma = (pag || {}).forma;
-    const pct = num((cond || {}).pix_desconto, 3);
+    const pct = pixDesconto(subtotal, cond);
     const desconto = forma === 'pix' ? r2(subtotal * pct / 100) : 0;
     const total = r2(subtotal - desconto);
     const dias = forma === 'boleto' ? diasBoleto(subtotal, cond) : null;
     const parcelas = forma === 'boleto' ? dias.length : forma === 'cartao' ? Math.max(1, Math.floor(num((pag || {}).parcelas, 1))) : 1;
     return { caixas, un, display, caixa: r2(display * DISPLAYS_POR_MASTER), unidades: caixas * 48, subtotal, desconto, total, parcelas, dias, valores: dividir(total, parcelas), pix_pct: pct };
   }
-  g.BelvorPolitica = { r2, DISPLAYS_POR_MASTER, UNIDADES_DISPLAY, FAIXAS, faixaDe, precoUnidade, precoDisplay, parcelasBoleto, diasBoleto, lerDias, dividir, minCIF, freteCIF, formas, calcular };
+  g.BelvorPolitica = { r2, DISPLAYS_POR_MASTER, UNIDADES_DISPLAY, FAIXAS, faixaDe, precoUnidade, precoDisplay, parcelasBoleto, diasBoleto, lerDias, FAIXAS_PIX, pixDesconto, dividir, minCIF, freteCIF, formas, calcular };
 })(globalThis);

@@ -70,9 +70,9 @@
   /* ---------- explicações (ⓘ) ---------- */
   const INFO = {
     preco_display: ['Preço do display', 'Preço por unidade da sua faixa de volume × 12 unidades. Muda conforme o total de caixas master do pedido; é o valor que entra no pedido de venda do Bling.'],
-    preco_unidade: ['Preço por unidade', 'Preço da faixa de volume em que o pedido está. Vale para todas as unidades do pedido, em qualquer combinação de sabores. Preço sugerido ao consumidor: de R$ 16,90 a R$ 21,90.'],
+    preco_unidade: ['Preço por unidade', 'Preço da faixa de volume em que o pedido está. Vale para todas as unidades do pedido, em qualquer combinação de sabores. Preço sugerido ao consumidor: de R$ 16,90 a R$ 23,90.'],
     faixas: ['Faixas de preço', '1 a 3 caixas master: R$ 9,90 por unidade (R$ 475,20 a caixa). 4 a 6: R$ 9,60 (R$ 460,80). 7 a 9: R$ 9,00 (R$ 432,00). 10 ou mais: R$ 8,70 (R$ 417,60). Todas as caixas do pedido contam para a faixa.'],
-    total: ['Total do pedido', 'Subtotal = caixas master × 48 unidades × preço por unidade da faixa. No Pix antecipado sai o desconto sobre a mercadoria (3% pela política). Frete não incluído: veja a nota de frete abaixo do total.'],
+    total: ['Total do pedido', 'Subtotal = caixas master × 48 unidades × preço por unidade da faixa. No Pix antecipado sai o desconto sobre a mercadoria, que acompanha o prazo do último boleto que a sua loja teria neste pedido: 2% com prazo de até 29 dias, 3% de 30 a 59, 4% de 60 a 89 e 5% com 90 ou mais. Sem boleto liberado, 2%. Frete não incluído: veja a nota de frete abaixo do total.'],
     master: ['Caixa master', 'A Bëlvor vende para lojas só em caixa master: 4 displays de 12 unidades (48 unidades). Pedido mínimo: 1 caixa. Escolha quantas caixas quer e depois monte os sabores.'],
     montar: ['Montar as caixas', 'Distribua os displays entre os sabores até completar 4 por caixa master. Os sabores não se misturam dentro do mesmo display. No primeiro pedido cada caixa vai com 1 display de cada sabor.'],
     cli_compras: ['Compras', 'Soma e quantidade dos pedidos de loja (setor PDV) no Bling, com a mesma regra do painel: sem cancelados, reenvios e bonificações.'],
@@ -80,7 +80,7 @@
     cli_especial: ['Condição especial', 'Só aparece o que foge da política comercial: preço, desconto, prazo, parcelas, frete ou pedido mínimo próprios. "Tabela" = tudo pela política.'],
     cli_acesso: ['Acesso ao portal', 'E-mails que entram no portal por esta loja. Quem cria conta com o mesmo e-mail do cadastro no Bling é ligado sozinho; qualquer outro e-mail vira cadastro pendente ou você libera aqui.'],
     cli_historico: ['O que os pedidos mostram', 'Tirado dos pedidos de loja no Bling. As liberações iniciais vieram daqui: boleto liberado para quem já pagou em boleto; 1º vencimento de 7 dias, ou o prazo do último boleto quando foi de 10 dias ou mais. Prazo = dias entre o pedido e o vencimento.'],
-    cond_pagamento: ['Pagamento e prazo', 'Marque o que a loja pode usar. Boleto: o 1º vence no prazo que você definir e os demais de 7 em 7 dias. Prazos fixos: escreva os vencimentos, como 30/60/90, e eles valem para qualquer valor de pedido, no lugar dos outros dois campos. "Pelo valor" segue a política: até R$ 1.000, 1 boleto; até R$ 3.000, 3; até R$ 6.000, 4; até R$ 9.000, 5; acima, 6.'],
+    cond_pagamento: ['Pagamento e prazo', 'Marque o que a loja pode usar. Boleto: o 1º vence no prazo que você definir e os demais de 7 em 7 dias. Prazos fixos: escreva os vencimentos, como 30/60/90, e eles valem para qualquer valor de pedido, no lugar dos outros dois campos. Pix: com o desconto em branco, ele acompanha o último vencimento de boleto do pedido (2% com prazo de até 29 dias, 3% de 30 a 59, 4% de 60 a 89 e 5% com 90 ou mais; sem boleto, 2%). Um número digitado vale para qualquer prazo. "Pelo valor" segue a política: até R$ 1.000, 1 boleto; até R$ 3.000, 3; até R$ 6.000, 4; até R$ 9.000, 5; acima, 6.'],
     cond_preco: ['Preço', 'Sem preço fixo, vale a faixa de volume da política (R$ 9,90 a R$ 8,70 por unidade). Com preço fixo, ele vale em qualquer quantidade. O desconto entra por cima dos dois. Os quadros mostram o valor do pedido antes do desconto do Pix.'],
     cond_pedido: ['Pedido e frete', 'Frete pela política: a Bëlvor paga a partir de 2 caixas para SP e PR e de 4 para os demais. Coleta pela transportadora da loja é sempre por conta dela. No pedido, o admin ainda pode ajustar o frete.'],
     cad_bling: ['Cliente no Bling', 'Comparo o CNPJ/CPF informado com os clientes do Bling. Se já existe, você liga a conta a ele; se não, o cliente é criado no Bling só quando você aprovar.'],
@@ -88,9 +88,9 @@
     plano: ['Forma de pagamento', 'As formas, os prazos e os descontos são os liberados para a sua loja. Pix: o pedido segue quando o Pix cai. Cartão: pela página segura de pagamento. Boleto: valem os vencimentos mostrados no pedido. Pela política, o número de boletos depende do valor (até R$ 1.000: 1 boleto em 7 dias; até R$ 3.000: 3 boletos, 7/14/21 dias; até R$ 6.000: 4; até R$ 9.000: 5; acima: 6, sempre de 7 em 7 dias). Com boleto vencido em aberto, o boleto fica bloqueado até a quitação.'],
     frete: ['Frete', 'Pela política comercial, o frete é pago pela Bëlvor (CIF) a partir de 2 caixas master para SP e PR e de 4 caixas para os demais estados e DF. Abaixo disso é por conta da loja (FOB): enviamos pela Mandaê e o comercial informa o valor, ou a loja manda a própria transportadora buscar no CD. Em pedidos CIF a entrega é combinada com o comercial. O admin pode mudar CIF/FOB quando houver negociação.'],
     orcamento: ['Orçamento', 'Simulação do pedido para mostrar ou mandar ao ponto de venda. O PDF sai pela janela de impressão (Salvar como PDF). Nada é gravado no Bling nem no portal.'],
-    orc_modo: ['Preço e condições', 'Seguir política comercial: preço pela quantidade de caixas, 3% no Pix, cartão em até 2x, boletos pelo valor do pedido e frete pelo mínimo de caixas; se você escolher um cliente do Bling, valem as condições da ficha dele. Dados manuais: você digita o que foi negociado, só para este orçamento. Para o cliente comprar pelo portal nessas condições, salve também na ficha dele, em Clientes.'],
+    orc_modo: ['Preço e condições', 'Seguir política comercial: preço pela quantidade de caixas, desconto no Pix pelo prazo do último boleto (2% com prazo de até 29 dias, 3% de 30 a 59, 4% de 60 a 89 e 5% com 90 ou mais), cartão em até 2x, boletos pelo valor do pedido e frete pelo mínimo de caixas; se você escolher um cliente do Bling, valem as condições da ficha dele. Dados manuais: você digita o que foi negociado, só para este orçamento. Para o cliente comprar pelo portal nessas condições, salve também na ficha dele, em Clientes.'],
     orc_dif: ['Diferença para a política', 'Total deste orçamento menos o total do mesmo pedido pela política comercial, ou pela ficha do cliente escolhido. Só você vê: não sai no PDF.'],
-    revenda: ['Revenda', 'Preço de venda ao consumidor entre R$ 16,90 e R$ 21,90, conforme o ponto e o público. Ganho por unidade = preço de venda − preço de compra. Margem bruta = ganho ÷ preço de venda. Ganho no pedido = ganho por unidade × unidades do pedido. Antes de impostos, frete, perdas e despesas.'],
+    revenda: ['Revenda', 'Preço de venda ao consumidor entre R$ 16,90 e R$ 23,90, conforme o ponto e o público. Ganho por unidade = preço de venda − preço de compra. Margem bruta = ganho ÷ preço de venda. Ganho no pedido = ganho por unidade × unidades do pedido. Antes de impostos, frete, perdas e despesas.'],
     envio: ['Envio', 'Mandaê Econômico: padrão. Mandaê Rápido: entrega expressa; a diferença de frete é informada antes da confirmação. Coleta: a loja contrata uma distribuidora ou transportadora para buscar no CD da Cadência Logística, em Barueri/SP (não há retirada no balcão). No pedido de venda do Bling a Mandaê entra como transportadora com o serviço escolhido.'],
     portal: ['Pedidos feitos no portal', 'Cada pedido que você fechou aqui, com a forma de pagamento, a situação e o número do pedido no nosso sistema quando ele já foi registrado.'],
     bling: ['Todos os pedidos e notas fiscais', 'Todos os pedidos de venda da sua loja no sistema da Bëlvor (Bling), inclusive os feitos fora do portal, com a nota fiscal quando já emitida. Atualiza 3 vezes por dia.'],
@@ -601,7 +601,7 @@
     const o = [];
     if (k.preco_unidade) o.push(`${brl(k.preco_unidade)}/un`);
     if (Number(k.desconto_pct)) o.push(`-${pctTxt(k.desconto_pct)}`);
-    if (Number(k.pix_desconto) !== 3) o.push(`Pix -${pctTxt(k.pix_desconto)}`);
+    if (k.pix_desconto != null) o.push(`Pix -${pctTxt(k.pix_desconto)}`);
     if ((k.boleto_dias || []).length) o.push(`Boleto ${k.boleto_dias.join('/')} dias`);
     else if (Number(k.boleto_primeiro_dias) !== 7 || k.boleto_parcelas) o.push(`Boleto ${k.boleto_parcelas ? k.boleto_parcelas + 'x, ' : ''}1º em ${k.boleto_primeiro_dias} dias`);
     if (Number(k.cartao_parcelas) !== 2) o.push(`Cartão ${k.cartao_parcelas}x`);
@@ -701,7 +701,7 @@
   // editor de condições: usado na ficha do cliente e na aprovação do cadastro
   function editorCondicoes(corpo, k) {
     const i = {
-      pix: entrada('checkbox', k.pix), pix_desconto: entrada('number', k.pix_desconto, { min: 0, max: 30, step: 0.5 }),
+      pix: entrada('checkbox', k.pix), pix_desconto: entrada('number', k.pix_desconto, { min: 0, max: 30, step: 0.5, placeholder: 'Pelo prazo' }),
       cartao: entrada('checkbox', k.cartao), cartao_parcelas: escolha(k.cartao_parcelas, Array.from({ length: 12 }, (_, n) => [n + 1, `${n + 1}x`])),
       boleto: entrada('checkbox', k.boleto), boleto_primeiro_dias: entrada('number', k.boleto_primeiro_dias, { min: 1, max: 90 }),
       boleto_parcelas: escolha(k.boleto_parcelas, [['', 'Pelo valor'], ...Array.from({ length: 12 }, (_, n) => [n + 1, `${n + 1} boleto${n ? 's' : ''}`])]),
@@ -716,7 +716,7 @@
       const pinta = () => d.classList.toggle('off', !marca.checked); marca.addEventListener('change', pinta); pinta(); return d;
     };
     corpo.append(h3('Pagamento e prazo', 'cond_pagamento'),
-      regra(i.pix, 'Pix', campo('Desconto (%)', i.pix_desconto)), regra(i.cartao, 'Cartão', campo('Parcelas até', i.cartao_parcelas)),
+      regra(i.pix, 'Pix', campo('Desconto fixo (%)', i.pix_desconto)), regra(i.cartao, 'Cartão', campo('Parcelas até', i.cartao_parcelas)),
       regra(i.boleto, 'Boleto', campo('1º vencimento (dias)', i.boleto_primeiro_dias), campo('Nº de boletos', i.boleto_parcelas), campo('Ou prazos fixos (dias)', i.boleto_dias)));
     const venc = el('label', null); venc.style.cssText = 'display:flex;gap:10px;align-items:center;margin-top:14px;color:#000'; venc.append(i.bloquear_vencido, 'Bloquear boleto enquanto houver boleto vencido em aberto');
     corpo.append(venc, h3('Preço', 'cond_preco'));
@@ -724,13 +724,13 @@
     const previa = el('div', 'previa'); corpo.append(cp, previa, h3('Pedido e frete', 'cond_pedido'));
     const ce = el('div', 'campos'), e1 = campo('Frete por conta', i.frete), e2 = campo('Pedido mínimo (caixas master)', i.minimo_caixas); e1.className = e2.className = 'c3'; ce.append(e1, e2);
     const mi = el('label', null); mi.style.cssText = 'display:flex;gap:10px;align-items:center;color:#000'; mi.append(i.primeira_mista, 'Primeiro pedido com 1 display de cada sabor'); corpo.append(ce, mi);
-    const ler = () => Object.fromEntries(Object.entries(i).map(([n, x]) => [n, x.type === 'checkbox' ? x.checked : x.value === '' ? (['preco_unidade', 'boleto_parcelas'].includes(n) ? '' : n === 'boleto_dias' ? [] : undefined) : n === 'boleto_dias' ? P.lerDias(x.value) || [] : ['frete'].includes(n) ? x.value : Number(x.value)]));
+    const ler = () => Object.fromEntries(Object.entries(i).map(([n, x]) => [n, x.type === 'checkbox' ? x.checked : x.value === '' ? (['preco_unidade', 'boleto_parcelas', 'pix_desconto'].includes(n) ? '' : n === 'boleto_dias' ? [] : undefined) : n === 'boleto_dias' ? P.lerDias(x.value) || [] : ['frete'].includes(n) ? x.value : Number(x.value)]));
     const pintar = () => {
-      const v = ler(), cd = { preco_unidade: v.preco_unidade || null, desconto_pct: v.desconto_pct || 0, pix_desconto: v.pix_desconto ?? 3, boleto_primeiro_dias: v.boleto_primeiro_dias || 7, boleto_parcelas: v.boleto_parcelas || null, boleto_dias: v.boleto_dias };
+      const v = ler(), cd = { preco_unidade: v.preco_unidade || null, desconto_pct: v.desconto_pct || 0, pix_desconto: v.pix_desconto, boleto_ok: v.boleto, boleto_primeiro_dias: v.boleto_primeiro_dias || 7, boleto_parcelas: v.boleto_parcelas || null, boleto_dias: v.boleto_dias };
       i.boleto_dias.setCustomValidity(P.lerDias(i.boleto_dias.value) ? '' : 'Escreva os dias em ordem crescente, por exemplo 30/60/90.');
       i.boleto_primeiro_dias.disabled = i.boleto_parcelas.disabled = !!i.boleto_dias.value.trim();
       previa.innerHTML = '';
-      for (const n of [1, 4, 7, 10]) { const c = P.calcular(n, cd, { forma: 'boleto' }), d = el('div', null, `${n} caixa${n > 1 ? 's' : ''}`); d.append(el('b', null, brl(c.subtotal)), `${brl(c.un)}/un · ${c.parcelas} boleto${c.parcelas > 1 ? 's' : ''}: ${c.dias.join('/')} dias`); previa.append(d); }
+      for (const n of [1, 4, 7, 10]) { const c = P.calcular(n, cd, { forma: 'boleto' }), d = el('div', null, `${n} caixa${n > 1 ? 's' : ''}`); d.append(el('b', null, brl(c.subtotal)), `${brl(c.un)}/un · ${c.parcelas} boleto${c.parcelas > 1 ? 's' : ''}: ${c.dias.join('/')} dias${v.pix ? ` · Pix -${pctTxt(c.pix_pct)}` : ''}`); previa.append(d); }
     };
     Object.values(i).forEach((x) => x.addEventListener('input', pintar)); pintar();
     return { ler, valido: () => { const r = Object.values(i).find((x) => !x.checkValidity()); if (r) r.reportValidity(); return !r; } };
@@ -774,7 +774,7 @@
     pe.append(salvar, vp, m);
   }
 
-  const CONDICAO_PADRAO = { pix: true, pix_desconto: 3, cartao: true, cartao_parcelas: 2, boleto: false, boleto_primeiro_dias: 7, boleto_parcelas: null, boleto_dias: null, bloquear_vencido: true, preco_unidade: null, desconto_pct: 0, frete: 'politica', minimo_caixas: 1, primeira_mista: true };
+  const CONDICAO_PADRAO = { pix: true, pix_desconto: null, cartao: true, cartao_parcelas: 2, boleto: false, boleto_primeiro_dias: 7, boleto_parcelas: null, boleto_dias: null, bloquear_vencido: true, preco_unidade: null, desconto_pct: 0, frete: 'politica', minimo_caixas: 1, primeira_mista: true };
   function abrirCadastro(c) {
     const { corpo, pe } = montarFicha('Cadastro recebido', c.fantasia || c.razao, `Enviado em ${data(c.criado_em)}`);
     corpo.append(h3('Dados da loja'), listaDados([['Razão social ou nome', c.razao], ['CNPJ ou CPF', c.documento], ['Inscrição estadual', c.ie || 'Não informada'], ['Quem compra', c.responsavel], ['E-mail da conta', c.email], ['WhatsApp', c.telefone],
@@ -930,7 +930,7 @@
 
   /* ---------- orçamento (admin): simulação do pedido + PDF para o ponto de venda ---------- */
   const UFS = ['AC', 'AL', 'AM', 'AP', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MG', 'MS', 'MT', 'PA', 'PB', 'PE', 'PI', 'PR', 'RJ', 'RN', 'RO', 'RR', 'RS', 'SC', 'SE', 'SP', 'TO'];
-  const PRECOS_VENDA = [16.9, 17.9, 18.9, 19.9, 20.9, 21.9];
+  const PRECOS_VENDA = [16.9, 17.9, 18.9, 19.9, 20.9, 21.9, 22.9, 23.9];
   const orc = { iniciado: false, modo: 'politica', mexido: false, prods: [], qtd: {}, caixas: 1, envio: 'mandae_economico', loja: null };
   const orcAlvo = () => orc.caixas * DISPLAYS_POR_MASTER;
   const orcEscolhidos = () => Object.values(orc.qtd).reduce((s, q) => s + (q || 0), 0);
